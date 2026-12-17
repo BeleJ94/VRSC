@@ -5,6 +5,11 @@ on:
     branches:
       - main
 
+# Deux envois rapprochés : le second attend la fin du premier (pas de migration en double).
+concurrency:
+  group: deploy-vrsc
+  cancel-in-progress: false
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
@@ -20,27 +25,9 @@ jobs:
           script: |
             set -e
 
-            cd /var/www/vhosts/belej-erp.com/vrsc.belej-erp.com
-
-            echo "=== Fetching GitHub ==="
-            git fetch origin main
-
-            echo "=== Deploying ==="
-            git reset --hard origin/main
-
-            echo "=== Fixing permissions ==="
-            chown -R belej-erp.com_w1byz3rcb7a:psacln /var/www/vhosts/belej-erp.com/vrsc.belej-erp.com
-            chown belej-erp.com_w1byz3rcb7a:psaserv /var/www/vhosts/belej-erp.com/vrsc.belej-erp.com
-
-            echo "=== Current version ==="
-            git log -1 --oneline
-
-            echo "=== Deployment completed ==="
-        
-                  script: |
-            set -e
-
-            cd /var/www/vhosts/belej-erp.com/vrsc.belej-erp.com
+            APP=/var/www/vhosts/belej-erp.com/vrsc.belej-erp.com
+            PHP=/opt/plesk/php/8.4/bin/php
+            cd "$APP"
 
             echo "=== Fetching GitHub ==="
             git fetch origin main
@@ -49,11 +36,18 @@ jobs:
             git reset --hard origin/main
 
             echo "=== Installing dependencies ==="
-            COMPOSER_ALLOW_SUPERUSER=1 /opt/plesk/php/8.4/bin/php /usr/lib/plesk-9.0/composer.phar install --no-dev --optimize-autoloader --no-interaction
+            COMPOSER_ALLOW_SUPERUSER=1 "$PHP" /usr/lib/plesk-9.0/composer.phar install --no-dev --optimize-autoloader --no-interaction
+
+            # Sauvegarde avant de toucher à la base. Son échec n'arrête pas le déploiement, mais il est signalé.
+            echo "=== Database backup ==="
+            "$PHP" bin/backup.php || echo "::warning::Sauvegarde avant migration impossible"
+
+            echo "=== Database migrations ==="
+            "$PHP" bin/migrate.php
 
             echo "=== Fixing permissions ==="
-            chown -R belej-erp.com_w1byz3rcb7a:psacln /var/www/vhosts/belej-erp.com/vrsc.belej-erp.com
-            chown belej-erp.com_w1byz3rcb7a:psaserv /var/www/vhosts/belej-erp.com/vrsc.belej-erp.com
+            chown -R belej-erp.com_w1byz3rcb7a:psacln "$APP"
+            chown belej-erp.com_w1byz3rcb7a:psaserv "$APP"
 
             echo "=== Current version ==="
             git log -1 --oneline
