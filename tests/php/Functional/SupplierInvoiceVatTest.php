@@ -192,7 +192,9 @@ final class SupplierInvoiceVatTest extends DatabaseTestCase
 
         $session = Session::memory(['auth_user_id' => $this->finance, '_csrf_token' => self::TOKEN]);
         $data = fn (string $path): array => json_decode($this->http($session, 'GET', $path, [], self::AJAX)->body, true)['data'];
-        self::assertEquals([['KOLWEZI', 32.0], ['LIKASI', 32.0]], array_map(static fn (array $r): array => [str_replace('Site ', '', $r['label']), (float) $r['deductible']], $data('/finance/vat/summary/data?draw=1&group=site')));
+        $bySite = array_map(static fn (array $r): array => [str_replace('Site ', '', $r['label']), (float) $r['deductible']], $data('/finance/vat/summary/data?draw=1&group=site'));
+        sort($bySite); // montants égaux : l'ordre entre les deux sites n'est pas garanti
+        self::assertEquals([['KOLWEZI', 32.0], ['LIKASI', 32.0]], $bySite);
         self::assertCount(1, $data('/finance/vat/summary/data?draw=1&group=supplier'));
         self::assertCount(3, $data('/finance/vat/journal/data?draw=1'));
         self::assertCount(0, $data('/finance/vat/journal/data?draw=1&from=2020-01&to=2020-02'));
