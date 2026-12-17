@@ -195,8 +195,9 @@ final class PurchaseRepository extends Repository
 
         return $this->db->fetchOne(
             "SELECT r.*, s.name AS site, d.name AS department, CONCAT(pj.code, ' – ', pj.name) AS project, CONCAT(cc.code, ' – ', cc.name) AS cost_center,
-                    CONCAT(e.code, ' – ', e.name) AS equipment, CONCAT(u.first_name, ' ', u.last_name) AS requester
+                    CONCAT(e.code, ' – ', e.name) AS equipment, CONCAT(u.first_name, ' ', u.last_name) AS requester, wo.reference AS work_order_reference
                FROM purchase_requests r
+               LEFT JOIN work_orders wo ON wo.id = r.work_order_id
                JOIN sites s ON s.id = r.site_id
                LEFT JOIN departments d ON d.id = r.department_id
                LEFT JOIN projects pj ON pj.id = r.project_id
@@ -212,9 +213,9 @@ final class PurchaseRepository extends Repository
     {
         $this->scope->assertAllows((int) $data['site_id']);
         $id = $this->db->insert(
-            'INSERT INTO purchase_requests (reference, site_id, department_id, project_id, cost_center_id, equipment_id, category, urgency, subject, reason,
+            'INSERT INTO purchase_requests (reference, site_id, department_id, project_id, cost_center_id, equipment_id, work_order_id, category, urgency, subject, reason,
                                             estimated_amount, requested_by)
-             VALUES (:reference, :site_id, :department_id, :project_id, :cost_center_id, :equipment_id, :category, :urgency, :subject, :reason,
+             VALUES (:reference, :site_id, :department_id, :project_id, :cost_center_id, :equipment_id, :work_order_id, :category, :urgency, :subject, :reason,
                      :estimated_amount, :requested_by)',
             $data
         );

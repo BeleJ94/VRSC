@@ -7,6 +7,7 @@ namespace App\Controllers;
 use App\Core\DataTableRequest;
 use App\Core\Request;
 use App\Core\Response;
+use App\Repositories\StockAnalysisRepository;
 use App\Repositories\StockLedgerRepository;
 use App\Repositories\SiteRepository;
 use App\Services\StockPeriodService;
@@ -21,6 +22,7 @@ final class StockController extends Controller
         private readonly SiteRepository $sites,
         private readonly StockPeriodService $periods,
         private readonly StockService $stock,
+        private readonly StockAnalysisRepository $analysis,
     ) {
         parent::__construct($ctx);
     }
@@ -74,6 +76,30 @@ final class StockController extends Controller
             'to' => self::date($request->string('to')),
             'part_id' => $request->int('part_id'),
         ]));
+    }
+
+    /** Où trouver un article : stock de chaque magasin du périmètre. */
+    public function where(Request $request): Response
+    {
+        $q = trim((string) $request->string('q'));
+
+        return $this->render('stock/where', ['title' => t('stock.where'), 'q' => $q, 'rows' => $this->analysis->where($q)]);
+    }
+
+    /** Consommation mensuelle comparée par famille, projet, site ou engin. */
+    public function consumption(Request $request): Response
+    {
+        $group = (string) $request->string('group');
+        $group = in_array($group, StockAnalysisRepository::GROUPS, true) ? $group : 'part_type';
+        $siteId = $this->siteFilter($request);
+
+        return $this->render('stock/consumption', [
+            'title' => t('stock.consumption'),
+            'group' => $group,
+            'siteId' => $siteId,
+            'sites' => $this->sites->listActive(),
+            'consumption' => $this->analysis->consumption($group, 6, $siteId),
+        ]);
     }
 
     public function periods(Request $request): Response

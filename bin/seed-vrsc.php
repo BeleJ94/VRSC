@@ -981,6 +981,7 @@ while ($day <= $last) {
             at("$date 10:00:00");
             foreach (['KOL', 'LIK', 'KAM', 'LUB'] as $code) {
                 attempt('clôture stock', static fn () => svc($u['finance'], StockPeriodService::class)->close(['site_id' => $siteId[$code], 'period' => $period]));
+                attempt('validation coûts', static fn () => svc($site[$code]['manager'], EquipmentCostService::class)->validate(['site_id' => $siteId[$code], 'period' => $period, 'note' => 'Coûts du site vérifiés.']));
                 attempt('clôture coûts', static fn () => svc($u['finance'], EquipmentCostService::class)->close(['site_id' => $siteId[$code], 'period' => $period, 'note' => 'Rapport mensuel validé.']));
             }
             tally('mois clôturés');

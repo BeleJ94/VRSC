@@ -584,7 +584,8 @@
             return r.unit_cost === null || r.unit_cost === undefined ? '' : Core.formatMoney(r.unit_cost, locale) + ' / ' + costUnit(r);
           } },
           { data: 'total', title: t('js.costs.total'), className: 'dt-right', html: function (r) {
-            return '<strong>' + esc(Core.formatMoney(r.total, locale)) + '</strong>' + (Number(r.missing_count) ? '<br>' + missing(t) : '');
+            var split = Number(r.preventive) || Number(r.corrective) ? '<br><span class="muted small" title="' + esc(t('js.costs.split')) + '">P ' + esc(Core.formatMoney(r.preventive, locale)) + ' · C ' + esc(Core.formatMoney(r.corrective, locale)) + '</span>' : '';
+            return '<strong>' + esc(Core.formatMoney(r.total, locale)) + '</strong>' + split + (Number(r.missing_count) ? '<br>' + missing(t) : '');
           }, text: function (r) { return Core.formatMoney(r.total, locale) + (Number(r.missing_count) ? ' (' + t('js.costs.incomplete') + ')' : ''); } },
           { data: 'prev_total', title: t('js.costs.previous'), className: 'dt-right', text: function (r) { return Core.formatMoney(r.prev_total, locale); } },
           { data: 'ytd_total', title: t('js.costs.ytd'), className: 'dt-right', text: function (r) { return Core.formatMoney(r.ytd_total, locale); } },

@@ -3,6 +3,8 @@
 $tabs = [
     'statement' => ['/stock', 'stock.statement'],
     'journal' => ['/stock/journal', 'stock.journal'],
+    'where' => ['/stock/where', 'stock.where'],
+    'consumption' => ['/stock/consumption', 'stock.consumption'],
     'transfers' => ['/stock/transfers', 'stock.transfers'],
     'inventories' => ['/stock/inventories', 'stock.inventories'],
     'periods' => ['/stock/periods', 'stock.periods'],

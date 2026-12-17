@@ -94,7 +94,20 @@ foreach ($rows as $row) {
                             <?php else: ?>
                                 <span class="badge badge--waiting_part"><?= e(t('closings.open')) ?></span>
                                 <?php if ($stock['closed'] === null): ?><br><span class="small muted"><?= e(t('closings.costs_after_stock')) ?></span><?php endif; ?>
-                                <?php if ($ended && $currentUser->canAt('costs.close', $siteId)): ?>
+                                <?php if ($row['costs']['validated'] !== null): ?>
+                                    <br><span class="small muted"><?= e(t('costs.validated_by', ['name' => $row['costs']['validated']['validated_by_name'] ?? '—', 'date' => format_date($row['costs']['validated']['validated_at'])])) ?></span>
+                                <?php elseif ($ended && $currentUser->canAt('costs.validate', $siteId)): ?>
+                                    <form method="post" action="<?= e(url('/costs/validate')) ?>" data-confirm="<?= e(t('costs.validate_confirm', ['period' => $period])) ?>" class="closing-form">
+                                        <?= csrf_field() ?>
+                                        <input type="hidden" name="site_id" value="<?= e($siteId) ?>">
+                                        <input type="hidden" name="period" value="<?= e($period) ?>">
+                                        <input type="hidden" name="return" value="closings">
+                                        <button type="submit" class="btn btn--sm"><i data-lucide="badge-check"></i><?= e(t('costs.validate')) ?></button>
+                                    </form>
+                                <?php elseif ($ended): ?>
+                                    <br><span class="small muted"><?= e(t('costs.awaiting_validation')) ?></span>
+                                <?php endif; ?>
+                                <?php if ($ended && $row['costs']['validated'] !== null && $currentUser->canAt('costs.close', $siteId)): ?>
                                     <form method="post" action="<?= e(url('/costs/close')) ?>" data-confirm="<?= e(t('closings.confirm_costs', ['site' => $row['site'], 'period' => $period])) ?>" class="closing-form">
                                         <?= csrf_field() ?>
                                         <input type="hidden" name="site_id" value="<?= e($siteId) ?>">

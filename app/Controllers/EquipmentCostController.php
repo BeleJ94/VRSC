@@ -94,8 +94,11 @@ final class EquipmentCostController extends Controller
             'categories' => $this->equipment->categories(),
             'projects' => $this->equipment->projects(),
             'totals' => $this->costs->monthlyTotals($period, $siteId),
-            'filters' => ['site_id' => $siteId, 'category_id' => $request->int('category_id'), 'project_id' => $request->int('project_id'), 'flag' => $request->string('flag')],
+            'filters' => ['site_id' => $siteId, 'category_id' => $request->int('category_id'), 'project_id' => $request->int('project_id'), 'cost_center_id' => $request->int('cost_center_id'), 'flag' => $request->string('flag')],
+            'costCenters' => $this->db->fetchAll('SELECT id, code, name FROM cost_centers WHERE is_active = 1 ORDER BY code'),
             'closing' => $siteId !== null ? $this->costs->closing($siteId, $period) : null,
+            'validation' => $siteId !== null ? $this->costs->validation($siteId, $period) : null,
+            'canValidate' => $siteId !== null && $period < date('Y-m') && $user->canAt('costs.validate', $siteId),
             'canClose' => $siteId !== null && $period < date('Y-m') && $user->canAt('costs.close', $siteId),
         ]);
     }
@@ -109,6 +112,7 @@ final class EquipmentCostController extends Controller
             'site_id' => $this->siteFilter($request),
             'category_id' => $request->int('category_id'),
             'project_id' => $request->int('project_id'),
+            'cost_center_id' => $request->int('cost_center_id'),
             'flag' => in_array($flag, ['missing', 'alert'], true) ? $flag : null,
         ]));
     }
@@ -127,6 +131,7 @@ final class EquipmentCostController extends Controller
             'lines' => $this->costs->detail((int) $row['id'], $from, $to),
             'history' => $this->costs->history((int) $row['id'], $period),
             'closing' => $this->costs->closing($siteId, $period),
+            'downtime' => $this->costs->downtimeHours((int) $row['id'], $from, $to),
             'canCharge' => $this->user()->canAt('costs.charge', $siteId) && !$this->costs->isClosed($siteId, $period),
         ]);
     }
@@ -146,6 +151,16 @@ final class EquipmentCostController extends Controller
         $this->service->saveNote($id, $request->body);
 
         return $this->redirect("/costs/$id?period=" . rawurlencode((string) $request->string('period')), t('flash.updated'));
+    }
+
+    public function validate(Request $request): Response
+    {
+        $this->service->validate($request->body);
+        if ($request->string('return') === 'closings') {
+            return $this->redirect('/closings?period=' . rawurlencode((string) $request->string('period')), t('flash.cost_validated'));
+        }
+
+        return $this->redirect('/costs?site_id=' . (int) $request->int('site_id') . '&period=' . rawurlencode((string) $request->string('period')), t('flash.cost_validated'));
     }
 
     public function close(Request $request): Response

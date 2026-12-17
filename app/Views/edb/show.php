@@ -58,6 +58,7 @@ $kindLabel = ['stock' => 'edb.kind_stock', 'transfer' => 'edb.kind_transfer', 'p
         <div><span class="muted small"><?= e(t('fields.project_id')) ?></span><br><?= e($edb['project'] ?? '—') ?></div>
         <div><span class="muted small"><?= e(t('fields.cost_center_id')) ?></span><br><?= e($edb['cost_center'] ?? '—') ?></div>
         <div><span class="muted small"><?= e(t('fields.equipment_id')) ?></span><br><?= e($edb['equipment'] ?? '—') ?></div>
+        <?php if ($edb['work_order_id'] !== null): ?><div><span class="muted small"><?= e(t('fields.work_order_id')) ?></span><br><a href="<?= e(url('/work-orders/' . $edb['work_order_id'])) ?>"><?= e($edb['work_order_reference']) ?></a></div><?php endif; ?>
     </div>
     <?php if ($edb['status'] === 'cancelled'): ?>
         <p><span class="badge badge--neutral"><?= e(t($edb['is_rejected'] ? 'edb.rejected' : 'edb_status.cancelled')) ?></span> <?= e($edb['cancel_reason']) ?> · <?= e(format_date($edb['cancelled_at'], true)) ?></p>

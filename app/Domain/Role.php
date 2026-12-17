@@ -101,6 +101,7 @@ enum Role: string
         'fuel.record' => ['admin', 'manager', 'technician', 'storekeeper', 'encoder'],
         'costs.view' => ['admin', 'manager', 'viewer', 'logistics', 'finance', 'director', 'supervisor', 'operations'],
         'costs.charge' => ['admin', 'manager', 'finance'],
+        'costs.validate' => ['admin', 'manager'],
         'costs.close' => ['admin', 'finance', 'logistics'],
         'parts.manage' => ['admin', 'manager'],
         'field.use' => ['admin', 'manager', 'technician'],

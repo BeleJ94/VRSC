@@ -102,6 +102,46 @@ final class PurchaseRequestTest extends DatabaseTestCase
         $this->approve($this->logistics, PurchaseRequestService::ENTITY, $id);
     }
 
+    public function testEdbLinkedToWorkOrderAddsIssuedPartToTheOrderWithItsVoucher(): void
+    {
+        $manager = $this->createUser('manager', [$this->kolwezi]);
+        $truck = $this->createEquipment($this->kolwezi, 'CAM-01');
+        $other = $this->createEquipment($this->kolwezi, 'CAM-02');
+        $wo = $this->service($manager, \App\Services\WorkOrderService::class)->create(['equipment_id' => $truck, 'title' => 'Fuite hydraulique']);
+        $this->service($this->keeperK, StockService::class)->move($this->part, $this->kolwezi, 'receipt', 5, null, null, null, ['unit_cost' => 20.0]);
+        $lines = [['part_id' => $this->part, 'quantity' => '2', 'est_unit_cost' => '20']];
+
+        // Contrôles : OT d'un autre site ou engin différent de celui de l'OT.
+        $foreign = $this->db->insert("INSERT INTO work_orders (reference, site_id, equipment_id, title, type, status) VALUES ('OT-X', :s, :e, 'Autre', 'corrective', 'open')",
+            ['s' => $this->likasi, 'e' => $this->createEquipment($this->likasi, 'CAM-L')]);
+        foreach ([['work_order_id' => (string) $foreign], ['work_order_id' => (string) $wo, 'equipment_id' => (string) $other]] as $i => $extra) {
+            try {
+                $this->edb($lines, $extra);
+                self::fail("Cas $i");
+            } catch (ValidationException $e) {
+                self::assertNotEmpty($e->errors);
+            }
+        }
+
+        $id = $this->edb($lines, ['work_order_id' => (string) $wo]);
+        self::assertSame($truck, (int) $this->value('SELECT equipment_id FROM purchase_requests WHERE id = :id', ['id' => $id]), 'Engin repris de l\'OT');
+        $this->approveEdb($id);
+        $line = (int) $this->value('SELECT id FROM purchase_request_lines WHERE request_id = :id', ['id' => $id]);
+        $this->requests($this->keeperK)->issueFromStock($id, ['line_id' => $line, 'quantity' => '2']);
+
+        $part = $this->row('SELECT * FROM work_order_parts WHERE work_order_id = :w', ['w' => $wo]);
+        self::assertMatchesRegularExpression('/^BS-/', (string) $part['document_ref']);
+        self::assertSame([2.0, $id], [(float) $part['quantity'], (int) $part['request_id']]);
+        $movement = $this->row("SELECT * FROM stock_movements WHERE type = 'out'");
+        self::assertSame([$part['document_ref'], $wo], [$movement['document_ref'], (int) $movement['work_order_id']], 'Même bon sur le mouvement et l\'OT');
+        $edb = $this->service($this->logistics, PurchaseRepository::class)->find($id);
+        self::assertSame((string) $this->value('SELECT reference FROM work_orders WHERE id = :id', ['id' => $wo]), $edb['work_order_reference']);
+        // Coût de l'engin : la sortie est comptée une seule fois.
+        $row = $this->service($this->finance, \App\Repositories\EquipmentCostRepository::class)->monthlyRow($truck, date('Y-m'));
+        self::assertSame(40.0, (float) $row['total']);
+        self::assertSame(40.0, (float) $row['corrective']);
+    }
+
     public function testR1FromRequestToFullExecutionThroughStockTransferAndPurchase(): void
     {
         // Stock existant : 3 à Kolwezi, 4 à Likasi.

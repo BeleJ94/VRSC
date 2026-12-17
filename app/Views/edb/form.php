@@ -2,7 +2,7 @@
 /**
  * Nouvel état de besoins : site, imputation (service, projet, centre de coûts, engin), urgence, motif, lignes.
  * @var array $sites  @var array $departments  @var array $costCenters  @var array $projects [site => [id => libellé]]
- * @var array $equipment [site => [id => libellé]]  @var array $parts  @var int|null $siteId
+ * @var array $equipment [site => [id => libellé]]  @var array $parts  @var int|null $siteId  @var array $workOrders  @var int|null $workOrderId
  */
 use App\Repositories\PurchaseRepository;
 
@@ -38,6 +38,8 @@ $f = static fn (string $name, string $type, array $extra = []) => $view->partial
         <?= $f('cost_center_id', 'select', ['options' => ['' => '—'] + $costCenters]) ?>
         <?= $f('project_id', 'select', ['options' => $flat($projects)]) ?>
         <?= $f('equipment_id', 'select', ['options' => $flat($equipment)]) ?>
+        <?php $woOptions = ['' => '—']; foreach ($workOrders as $wo) { $woOptions[$wo['id']] = $wo['reference'] . ' – ' . $wo['code'] . ' – ' . $wo['title']; } ?>
+        <?= $f('work_order_id', 'select', ['options' => $woOptions, 'default' => $workOrderId, 'hint' => t('edb.work_order_hint')]) ?>
     </div>
 
     <h2 class="section-title"><i data-lucide="list"></i><?= e(t('edb.lines')) ?></h2>

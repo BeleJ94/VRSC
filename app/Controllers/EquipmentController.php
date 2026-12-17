@@ -54,6 +54,7 @@ final class EquipmentController extends Controller
         private readonly FuelGaugeRepository $gauges,
         private readonly \App\Services\EquipmentReleaseService $releases,
         private readonly \App\Repositories\UserRepository $users,
+        private readonly \App\Core\Database $db,
     ) {
         parent::__construct($ctx);
     }
@@ -337,6 +338,7 @@ final class EquipmentController extends Controller
             'models' => $this->catalog->models(true, isset($item['model_id']) ? (int) $item['model_id'] : null),
             'gauges' => $this->gauges->all(),
             'projects' => $this->equipment->projects(isset($item['project_id']) ? (int) $item['project_id'] : null),
+            'costCenters' => $this->db->fetchAll('SELECT id, code, name FROM cost_centers WHERE is_active = 1 OR id = :id ORDER BY code', ['id' => (int) ($item['cost_center_id'] ?? 0)]),
         ]);
     }
 }

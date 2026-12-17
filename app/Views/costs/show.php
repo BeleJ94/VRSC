@@ -2,7 +2,7 @@
 /**
  * Rapport mensuel d'un engin : compteurs début / fin, détail des coûts avec leurs pièces sources, coût unitaire,
  * comparaison au mois précédent, cumul annuel, alertes, observations, évolution sur 12 mois.
- * @var array $row  @var string $period  @var array $lines  @var array $history  @var array|null $closing  @var bool $canCharge
+ * @var array $row  @var string $period  @var array $lines  @var array $history  @var array|null $closing  @var bool $canCharge  @var float $downtime
  */
 $kindLabels = ['fuel' => 'cost_kind.fuel', 'parts' => 'cost_kind.parts', 'lubricants' => 'cost_kind.lubricants', 'tyres_filters' => 'cost_kind.tyres_filters',
     'labor' => 'cost_kind.labor', 'external' => 'cost_kind.external', 'other' => 'cost_kind.other'];
@@ -61,6 +61,10 @@ $maxHistory = max(0.01, ...array_map(static fn (array $h): float => (float) $h['
         <div class="kpi__value"><?= $row['fuel_ratio'] !== null ? e(format_number($row['fuel_ratio'], 2)) : '—' ?></div>
         <div class="kpi__hint"><?= e(t('costs.litres', ['litres' => format_number($row['litres'], 1)])) ?><?= $row['fuel_reference'] !== null ? ' · ' . e(t('costs.reference', ['value' => format_number($row['fuel_reference'], 2)])) : '' ?></div>
     </div>
+    <div class="kpi"><div class="kpi__label"><?= e(t('costs.split')) ?></div>
+        <div class="kpi__value" style="font-size:1.05rem"><?= e(format_money($row['preventive'])) ?> / <?= e(format_money($row['corrective'])) ?></div>
+        <div class="kpi__hint"><?= e(t('costs.split_hint')) ?></div></div>
+    <div class="kpi"><div class="kpi__label"><?= e(t('costs.downtime')) ?></div><div class="kpi__value"><?= e(format_number($downtime, 1)) ?> h</div><div class="kpi__hint"><?= e(t('costs.downtime_hint')) ?></div></div>
     <div class="kpi"><div class="kpi__label"><?= e(t('costs.ytd')) ?></div><div class="kpi__value"><?= e(format_money($row['ytd_total'])) ?></div><div class="kpi__hint"><?= e(t('costs.previous', ['amount' => format_money($row['prev_total'])])) ?></div></div>
 </div>
 

@@ -101,7 +101,8 @@ if ($wo['completed_at']) {
         <?= $view->partial('work_orders/_services', ['wo' => $wo, 'services' => $services ?? [], 'canAddService' => $canAddService ?? false]) ?>
 
         <section class="card">
-            <div class="card__title"><h2><?= e(t('work_orders.parts')) ?></h2></div>
+            <div class="card__title"><h2><?= e(t('work_orders.parts')) ?></h2>
+                <?php if ($currentUser->canAt('edb.create', (int) $wo['site_id']) && !$status->isClosed()): ?><a class="small" href="<?= e(url('/edb/create', ['work_order_id' => $wo['id'], 'site_id' => $wo['site_id']])) ?>"><i data-lucide="file-pen-line" class="i-inline"></i><?= e(t('work_orders.request_parts')) ?></a><?php endif; ?></div>
             <?php if ($parts === []): ?>
                 <p class="empty"><?= e(t('common.none')) ?></p>
             <?php else: ?>
@@ -110,6 +111,7 @@ if ($wo['completed_at']) {
                     <?php foreach ($parts as $p): ?>
                         <tr>
                             <td><strong><?= e($p['reference']) ?></strong><br><span class="muted small"><?= e($p['name']) ?></span>
+                                <?php if ($p['document_ref']): ?><br><span class="muted small"><i data-lucide="receipt" class="i-inline"></i><?= e($p['document_ref']) ?><?php if ($p['request_reference']): ?> · <a href="<?= e(url('/edb/' . $p['request_id'])) ?>"><?= e($p['request_reference']) ?></a><?php endif; ?></span><?php endif; ?>
                                 <?php if ($p['hour_meter'] !== null || $p['odometer_km'] !== null): ?>
                                     <br><span class="muted small"><i data-lucide="gauge" class="i-inline"></i><?= $p['hour_meter'] !== null ? e(format_number($p['hour_meter'])) . ' h' : '' ?><?= $p['odometer_km'] !== null ? ' · ' . e(format_number($p['odometer_km'])) . ' km' : '' ?></span>
                                 <?php endif; ?>

@@ -197,6 +197,7 @@ $openWo = count(array_filter($workOrders, static fn (array $w) => in_array($w['s
                 <dt><?= e(t('fields.acquired_at')) ?></dt><dd><?= $info('acquired_at', format_date($item['acquired_at'])) ?></dd>
                 <dt><?= e(t('fields.owner_name')) ?></dt><dd><?= $info('owner_name', $item['owner_name']) ?></dd>
                 <dt><?= e(t('fields.project_id')) ?></dt><dd><?= $item['project'] ? e($item['project_code'] . ' – ' . $item['project']) : '—' ?></dd>
+                <dt><?= e(t('fields.cost_center_id')) ?></dt><dd><?= $item['cost_center'] ? e($item['cost_center_code'] . ' – ' . $item['cost_center']) : '<span class="badge badge--waiting_part">' . e(t('equipment.info_missing')) . '</span>' ?></dd>
                 <dt><?= e(t('fields.fuel_reference')) ?></dt><dd><?= $fuelReference !== null ? e(format_number($fuelReference, 2)) . ' ' . e($item['meter_basis'] === 'km' ? 'L/100 km' : 'L/h') . ($item['fuel_reference'] === null ? ' <span class="muted small">(' . e(t('equipment.from_model')) . ')</span>' : '') : '<span class="badge badge--waiting_part">' . e(t('equipment.info_missing')) . '</span>' ?></dd>
                 <dt><?= e(t('fields.assignment')) ?></dt><dd><?= e($item['assignment'] ?? '—') ?></dd>
                 <dt><?= e(t('fields.ownership')) ?></dt><dd><?= e(t('ownership.' . $item['ownership'])) ?></dd>

@@ -301,9 +301,10 @@ final class WorkOrderRepository extends Repository
         [$scopeSql, $params] = $this->scope->clause('w.site_id');
 
         return $this->db->fetchAll(
-            "SELECT wp.id, wp.quantity, wp.unit_cost, wp.hour_meter, wp.odometer_km, wp.created_at, p.id AS part_id, p.reference, p.name, p.unit,
-                    CONCAT(u.first_name, ' ', u.last_name) AS created_by
+            "SELECT wp.id, wp.quantity, wp.unit_cost, wp.document_ref, wp.request_id, pr.reference AS request_reference, wp.hour_meter, wp.odometer_km, wp.created_at,
+                    p.id AS part_id, p.reference, p.name, p.unit, CONCAT(u.first_name, ' ', u.last_name) AS created_by
                FROM work_order_parts wp
+               LEFT JOIN purchase_requests pr ON pr.id = wp.request_id
                JOIN work_orders w ON w.id = wp.work_order_id
                JOIN parts p ON p.id = wp.part_id
                LEFT JOIN users u ON u.id = wp.created_by
@@ -314,12 +315,12 @@ final class WorkOrderRepository extends Repository
     }
 
     /** Pièce consommée, avec les compteurs de l'engin au moment du remplacement (suivi d'usure). */
-    public function addPart(int $workOrderId, int $partId, float $quantity, float $unitCost, ?int $userId, ?int $hours = null, ?int $km = null): int
+    public function addPart(int $workOrderId, int $partId, float $quantity, float $unitCost, ?int $userId, ?int $hours = null, ?int $km = null, ?string $documentRef = null, ?int $requestId = null): int
     {
         return $this->db->insert(
-            'INSERT INTO work_order_parts (work_order_id, part_id, quantity, unit_cost, hour_meter, odometer_km, created_by)
-             VALUES (:wo, :part, :qty, :cost, :h, :km, :user)',
-            ['wo' => $workOrderId, 'part' => $partId, 'qty' => $quantity, 'cost' => $unitCost, 'h' => $hours, 'km' => $km, 'user' => $userId]
+            'INSERT INTO work_order_parts (work_order_id, part_id, quantity, unit_cost, document_ref, request_id, hour_meter, odometer_km, created_by)
+             VALUES (:wo, :part, :qty, :cost, :doc, :req, :h, :km, :user)',
+            ['wo' => $workOrderId, 'part' => $partId, 'qty' => $quantity, 'cost' => $unitCost, 'doc' => $documentRef, 'req' => $requestId, 'h' => $hours, 'km' => $km, 'user' => $userId]
         );
     }
 

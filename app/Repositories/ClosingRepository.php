@@ -33,6 +33,11 @@ final class ClosingRepository extends Repository
                    FROM equipment_cost_periods cp LEFT JOIN users u ON u.id = cp.closed_by WHERE cp.site_id = :s AND cp.period = :p",
                 ['s' => $siteId, 'p' => $period]
             );
+            $validated = $this->db->fetchOne(
+                "SELECT v.validated_at, CONCAT(u.first_name, ' ', u.last_name) AS validated_by_name
+                   FROM equipment_cost_validations v LEFT JOIN users u ON u.id = v.validated_by WHERE v.site_id = :s AND v.period = :p",
+                ['s' => $siteId, 'p' => $period]
+            );
             $registers = $this->db->fetchAll(
                 "SELECT c.id, c.name,
                         (SELECT COUNT(DISTINCT e.entry_date) FROM cash_entries e WHERE e.register_id = c.id AND e.entry_date BETWEEN :f1 AND :t1
@@ -65,7 +70,7 @@ final class ClosingRepository extends Repository
                         ['s' => $siteId, 'from' => $from]
                     ),
                 ],
-                'costs' => ['closed' => $costs],
+                'costs' => ['closed' => $costs, 'validated' => $validated],
                 'registers' => $registers,
             ];
         }

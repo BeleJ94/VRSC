@@ -60,6 +60,7 @@ $sections = [
                 <?= $f('commissioned_at', 'date') ?>
                 <?= $f('acquired_at', 'date', ['attrs' => ['max' => date('Y-m-d')]]) ?>
                 <?= $f('project_id', 'select', ['options' => $projectOptions, 'hint' => t('equipment.project_hint')]) ?>
+                <?= $f('cost_center_id', 'select', ['options' => ['' => '—'] + array_column(array_map(static fn (array $c): array => ['id' => $c['id'], 'l' => $c['code'] . ' – ' . $c['name']], $costCenters ?? []), 'l', 'id'), 'hint' => t('equipment.cost_center_hint')]) ?>
             </div>
         </fieldset>
 

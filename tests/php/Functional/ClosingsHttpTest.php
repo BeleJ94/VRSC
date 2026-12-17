@@ -37,7 +37,7 @@ final class ClosingsHttpTest extends DatabaseTestCase
             ['r' => $register, 'd' => $day]);
 
         $page = $this->http($finance, 'GET', '/closings')->body;
-        foreach (['Clôtures du mois — ' . $this->lastMonth, 'KOLWEZI', 'Clôturer le stock', 'Valider les coûts', 'Caisse &lt;b&gt;principale&lt;/b&gt;', '1 journée(s) à arrêter', '0 / 2'] as $needle) {
+        foreach (['Clôtures du mois — ' . $this->lastMonth, 'KOLWEZI', 'Clôturer le stock', 'En attente de validation', 'Caisse &lt;b&gt;principale&lt;/b&gt;', '1 journée(s) à arrêter', '0 / 2'] as $needle) {
             self::assertStringContainsString($needle, $page, $needle);
         }
         self::assertStringNotContainsString('<b>principale</b>', $page);
@@ -49,6 +49,10 @@ final class ClosingsHttpTest extends DatabaseTestCase
         $res = $this->http($finance, 'POST', '/stock/periods', self::CSRF + ['site_id' => $this->site, 'period' => $this->lastMonth, 'return' => 'closings']);
         self::assertSame(302, $res->status);
         self::assertStringContainsString('/closings?period=' . $this->lastMonth, $res->headers['Location']);
+        $siteManager = $this->session('manager', [$this->site]);
+        $res = $this->http($siteManager, 'POST', '/costs/validate', self::CSRF + ['site_id' => $this->site, 'period' => $this->lastMonth, 'return' => 'closings']);
+        self::assertStringContainsString('/closings?period=' . $this->lastMonth, $res->headers['Location']);
+        self::assertStringContainsString('Clôturer les coûts', $this->http($finance, 'GET', '/closings?period=' . $this->lastMonth)->body);
         $res = $this->http($finance, 'POST', '/costs/close', self::CSRF + ['site_id' => $this->site, 'period' => $this->lastMonth, 'return' => 'closings']);
         self::assertStringContainsString('/closings?period=' . $this->lastMonth, $res->headers['Location']);
         $page = $this->http($finance, 'GET', '/closings?period=' . $this->lastMonth)->body;
@@ -73,7 +77,7 @@ final class ClosingsHttpTest extends DatabaseTestCase
         $page = $this->http($logistics, 'GET', '/closings')->body;
         self::assertStringContainsString('1 inventaire(s) non validé(s)', $page);
         self::assertStringNotContainsString('Clôturer le stock', $page, 'Clôture proposée malgré un inventaire ouvert');
-        self::assertStringContainsString('Valider les coûts', $page);
+        self::assertStringContainsString('En attente de validation', $page);
 
         // Le caissier voit la page mais ne clôture ni le stock ni les coûts.
         $cashier = $this->http($this->session('cashier', [$this->site]), 'GET', '/closings');

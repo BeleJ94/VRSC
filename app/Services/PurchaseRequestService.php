@@ -8,6 +8,7 @@ use App\Core\Database;
 use App\Core\HttpException;
 use App\Core\Validator;
 use App\Repositories\PurchaseRepository;
+use App\Repositories\WorkOrderRepository;
 use App\Security\Auth;
 
 /**
@@ -30,6 +31,7 @@ final class PurchaseRequestService
         private readonly NumberingService $numbering,
         private readonly ActivityLogger $logger,
         private readonly Auth $auth,
+        private readonly WorkOrderRepository $workOrders,
     ) {
     }
 
@@ -42,6 +44,7 @@ final class PurchaseRequestService
             'project_id' => 'int',
             'cost_center_id' => 'int',
             'equipment_id' => 'int',
+            'work_order_id' => 'int',
             'category' => 'required|in:' . implode(',', PurchaseRepository::CATEGORIES),
             'urgency' => 'required|in:' . implode(',', PurchaseRepository::URGENCIES),
             'subject' => 'required|string|max:150',
@@ -59,6 +62,17 @@ final class PurchaseRequestService
             )) {
                 throw Validator::fail($field, 'exists');
             }
+        }
+        if ($data['work_order_id'] !== null) {
+            // Besoin d'un OT : même site, OT encore ouvert ; l'engin est celui de l'OT.
+            $wo = $this->db->fetchOne('SELECT id, site_id, equipment_id, status FROM work_orders WHERE id = :id', ['id' => $data['work_order_id']]);
+            if ($wo === null || (int) $wo['site_id'] !== $data['site_id'] || in_array($wo['status'], ['done', 'cancelled'], true)) {
+                throw Validator::fail('work_order_id', 'edb_work_order');
+            }
+            if ($data['equipment_id'] !== null && $data['equipment_id'] !== (int) $wo['equipment_id']) {
+                throw Validator::fail('equipment_id', 'edb_work_order_equipment');
+            }
+            $data['equipment_id'] = (int) $wo['equipment_id'];
         }
         $lines = $this->lines($data['lines']);
         // Estimation : somme des lignes chiffrées ; inconnue si une ligne n'est pas chiffrée (jamais zéro par défaut).
@@ -165,13 +179,17 @@ final class PurchaseRequestService
             }
             $bon = $this->numbering->next('BS');
             $cost = $this->stock->costOf((int) $line['part_id'], $siteId);
-            $this->stock->move((int) $line['part_id'], $siteId, 'out', $data['quantity'], $request['reference'] . ' – ' . $request['subject'], null,
+            $this->stock->move((int) $line['part_id'], $siteId, 'out', $data['quantity'], $request['reference'] . ' – ' . $request['subject'], $request['work_order_id'] !== null ? (int) $request['work_order_id'] : null,
                 $request['equipment_id'] !== null ? (int) $request['equipment_id'] : null, [
                     'document_ref' => $bon,
                     'project_id' => $request['project_id'] !== null ? (int) $request['project_id'] : null,
                     'department_id' => $request['department_id'] !== null ? (int) $request['department_id'] : null,
                 ]);
             $this->fulfil($requestId, (int) $line['id'], 'stock', $data['quantity'], $cost !== null ? round($cost * $data['quantity'], 2) : null, $bon);
+            // EDB d'un OT : la pièce apparaît dans l'OT avec son bon de sortie (le coût n'est compté qu'une fois, sur le mouvement).
+            if ($request['work_order_id'] !== null) {
+                $this->workOrders->addPart((int) $request['work_order_id'], (int) $line['part_id'], $data['quantity'], (float) ($cost ?? 0), $user->id, null, null, $bon, $requestId);
+            }
         });
     }
 

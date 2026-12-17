@@ -27,6 +27,8 @@ final class EquipmentCostRepository extends Repository
         'external' => 'x.external',
         'other' => 'x.other',
         'total' => 'x.total',
+        'preventive' => 'x.preventive',
+        'corrective' => 'x.corrective',
         'unit_cost' => 'x.unit_cost',
         'prev_total' => 'x.prev_total',
         'ytd_total' => 'x.ytd_total',
@@ -57,32 +59,32 @@ final class EquipmentCostRepository extends Repository
                    CASE p.part_type WHEN 'fuel' THEN 'fuel' WHEN 'lubricant' THEN 'lubricants' WHEN 'tyre' THEN 'tyres_filters'
                                     WHEN 'filter' THEN 'tyres_filters' ELSE 'parts' END AS kind,
                    -m.value AS amount, -m.delta AS quantity, p.unit, CONCAT(p.reference, ' – ', p.name) AS label,
-                   'stock_movement' AS source_type, m.id AS source_id, COALESCE(m.document_ref, w.reference) AS document_ref
+                   'stock_movement' AS source_type, m.id AS source_id, COALESCE(m.document_ref, w.reference) AS document_ref, w.type AS wo_type
               FROM stock_movements m
               JOIN parts p ON p.id = m.part_id
               LEFT JOIN work_orders w ON w.id = m.work_order_id
              WHERE m.type = 'out' AND COALESCE(m.equipment_id, w.equipment_id) IS NOT NULL
             UNION ALL
             SELECT f.equipment_id, f.site_id, f.refill_date, 'fuel', ROUND(f.litres * f.unit_price, 2), f.litres, 'L',
-                   COALESCE(f.station, 'Station'), 'fuel_refill', f.id, f.reference
+                   COALESCE(f.station, 'Station'), 'fuel_refill', f.id, f.reference, NULL
               FROM fuel_refills f WHERE f.source = 'external'
             UNION ALL
             SELECT w.equipment_id, w.site_id, DATE(COALESCE(w.completed_at, t.created_at)), 'labor',
                    ROUND(t.minutes / 60 * pe.hourly_rate, 2), ROUND(t.minutes / 60, 2), 'h',
-                   CONCAT(pe.first_name, ' ', pe.last_name), 'work_order_technician', t.id, w.reference
+                   CONCAT(pe.first_name, ' ', pe.last_name), 'work_order_technician', t.id, w.reference, w.type
               FROM work_order_technicians t
               JOIN work_orders w ON w.id = t.work_order_id AND w.status <> 'cancelled'
               JOIN personnel pe ON pe.id = t.personnel_id
             UNION ALL
             SELECT w.equipment_id, w.site_id, sv.service_date, 'external', sv.amount, 1, 'u', sv.description,
-                   'work_order_service', sv.id, COALESCE(sv.document_ref, w.reference)
+                   'work_order_service', sv.id, COALESCE(sv.document_ref, w.reference), w.type
               FROM work_order_services sv JOIN work_orders w ON w.id = sv.work_order_id
             UNION ALL
-            SELECT c.equipment_id, c.site_id, c.charge_date, 'other', c.amount, 1, 'u', c.label, 'equipment_charge', c.id, c.document_ref
+            SELECT c.equipment_id, c.site_id, c.charge_date, 'other', c.amount, 1, 'u', c.label, 'equipment_charge', c.id, c.document_ref, NULL
               FROM equipment_charges c
             UNION ALL
             SELECT r.equipment_id, r.site_id, DATE(pf.done_at), IF(r.category = 'services', 'external', 'other'), pf.value, pf.quantity, l.unit,
-                   l.description, 'purchase_fulfilment', pf.id, pf.document_ref
+                   l.description, 'purchase_fulfilment', pf.id, pf.document_ref, NULL
               FROM purchase_fulfilments pf
               JOIN purchase_request_lines l ON l.id = pf.request_line_id AND l.part_id IS NULL
               JOIN purchase_requests r ON r.id = l.request_id AND r.equipment_id IS NOT NULL
@@ -106,6 +108,10 @@ final class EquipmentCostRepository extends Repository
         if (!empty($filters['category_id'])) {
             $where[] = 'x.category_id = :f_cat';
             $fp['f_cat'] = (int) $filters['category_id'];
+        }
+        if (!empty($filters['cost_center_id'])) {
+            $where[] = 'x.cost_center_id = :f_cc';
+            $fp['f_cc'] = (int) $filters['cost_center_id'];
         }
         if (!empty($filters['project_id'])) {
             $where[] = 'x.project_id = :f_project';
@@ -160,7 +166,7 @@ final class EquipmentCostRepository extends Repository
             $where = 'x.site_id = :f_site';
             $params['f_site'] = $siteId;
         }
-        $sums = implode(', ', array_map(static fn (string $k): string => "COALESCE(SUM(x.$k), 0) AS $k", array_merge(self::KINDS, ['total', 'prev_total', 'ytd_total', 'litres'])));
+        $sums = implode(', ', array_map(static fn (string $k): string => "COALESCE(SUM(x.$k), 0) AS $k", array_merge(self::KINDS, ['total', 'prev_total', 'ytd_total', 'litres', 'preventive', 'corrective'])));
 
         return $this->db->fetchOne(
             "SELECT $sums, COALESCE(SUM(x.missing_count), 0) AS missing_count, COALESCE(SUM(x.missing_count > 0 OR x.usage_value IS NULL), 0) AS incomplete_count,
@@ -220,6 +226,8 @@ final class EquipmentCostRepository extends Repository
                                    COALESCE(e.fuel_reference, mo.fuel_reference) AS fuel_reference,
                                    sn.equipment_id IS NOT NULL AS is_closed,
                                    " . implode(', ', array_map($pick, array_merge(self::KINDS, ['total', 'missing_count', 'litres']))) . ",
+                                   COALESCE(agg.preventive, 0) AS preventive, COALESCE(agg.corrective, 0) AS corrective,
+                                   e.cost_center_id, (SELECT cc.code FROM cost_centers cc WHERE cc.id = e.cost_center_id) AS cost_center_code,
                                    COALESCE(agg.prev_total, 0) AS prev_total, COALESCE(agg.ytd_total, 0) AS ytd_total,
                                    IF(sn.equipment_id IS NOT NULL, sn.hours_start, " . $meter('hour_meter', true) . ") AS hours_start,
                                    IF(sn.equipment_id IS NOT NULL, sn.hours_end, " . $meter('hour_meter', false) . ") AS hours_end,
@@ -237,6 +245,8 @@ final class EquipmentCostRepository extends Repository
                                        $kinds,
                                        SUM(IF($in, COALESCE(c.amount, 0), 0)) AS total,
                                        SUM($in AND c.amount IS NULL) AS missing_count,
+                                       SUM(IF($in AND c.wo_type = 'preventive', COALESCE(c.amount, 0), 0)) AS preventive,
+                                       SUM(IF($in AND c.wo_type IN ('corrective', 'improvement', 'inspection'), COALESCE(c.amount, 0), 0)) AS corrective,
                                        SUM(IF($in AND c.kind = 'fuel', c.quantity, 0)) AS litres,
                                        SUM(IF(c.cost_date BETWEEN $pf AND $pt, COALESCE(c.amount, 0), 0)) AS prev_total,
                                        SUM(IF(c.cost_date BETWEEN $yf AND $t, COALESCE(c.amount, 0), 0)) AS ytd_total
@@ -282,6 +292,55 @@ final class EquipmentCostRepository extends Repository
         }
 
         return $out;
+    }
+
+    /**
+     * Heures d'immobilisation de l'engin sur la période (en panne, en maintenance, en attente de pièce, immobilisé),
+     * d'après l'historique des statuts : chaque passage est borné à la période.
+     */
+    public function downtimeHours(int $equipmentId, string $from, string $to): float
+    {
+        $down = ['breakdown', 'maintenance', 'waiting_part', 'immobilized'];
+        $start = strtotime($from . ' 00:00:00');
+        $end = min(time(), strtotime($to . ' 23:59:59') + 1);
+        $rows = $this->db->fetchAll(
+            'SELECT to_status, changed_at FROM equipment_status_history WHERE equipment_id = :e AND changed_at < :t ORDER BY changed_at, id',
+            ['e' => $equipmentId, 't' => date('Y-m-d H:i:s', $end)]
+        );
+        $seconds = 0;
+        $since = null;
+        foreach ($rows as $r) {
+            $at = strtotime((string) $r['changed_at']);
+            $isDown = in_array($r['to_status'], $down, true);
+            if ($since !== null && !$isDown) {
+                $seconds += max(0, $at - max($since, $start));
+                $since = null;
+            } elseif ($since === null && $isDown) {
+                $since = $at;
+            }
+        }
+        if ($since !== null) {
+            $seconds += max(0, $end - max($since, $start));
+        }
+
+        return round($seconds / 3600, 1);
+    }
+
+    // --- Validation par le site, puis clôture centrale -----------------------------
+
+    public function validation(int $siteId, string $period): ?array
+    {
+        return $this->db->fetchOne(
+            "SELECT v.*, CONCAT(u.first_name, ' ', u.last_name) AS validated_by_name FROM equipment_cost_validations v LEFT JOIN users u ON u.id = v.validated_by
+              WHERE v.site_id = :s AND v.period = :p",
+            ['s' => $siteId, 'p' => $period]
+        );
+    }
+
+    public function validate(int $siteId, string $period, ?string $note, ?int $userId): void
+    {
+        $this->scope->assertAllows($siteId);
+        $this->db->execute('INSERT INTO equipment_cost_validations (site_id, period, note, validated_by) VALUES (:s, :p, :n, :u)', ['s' => $siteId, 'p' => $period, 'n' => $note, 'u' => $userId]);
     }
 
     // --- Clôture -------------------------------------------------------------------

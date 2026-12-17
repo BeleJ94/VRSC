@@ -195,12 +195,41 @@ final class EquipmentCostService
             if ($this->costs->isClosed($data['site_id'], $data['period'])) {
                 throw Validator::fail('period', 'period_already_closed');
             }
+            if ($this->costs->validation($data['site_id'], $data['period']) === null) {
+                throw Validator::fail('period', 'cost_not_validated');
+            }
             $count = $this->costs->close($data['site_id'], $data['period'], $data['note'], $user->id);
             $missing = (int) $this->db->fetchValue('SELECT COALESCE(SUM(missing_count), 0) FROM equipment_cost_snapshots WHERE site_id = :s AND period = :p', ['s' => $data['site_id'], 'p' => $data['period']]);
             $this->logger->log('cost_close', 'cost_period', null, $data['site_id'], null,
                 ['period' => $data['period'], 'equipment' => $count, 'missing' => $missing, 'note' => $data['note']], $data['period']);
 
             return $count;
+        });
+    }
+
+    /**
+     * Validation des coûts du mois par le responsable du site : il atteste que les données de son site sont complètes.
+     * La clôture centrale (Finance, Logistique) n'est possible qu'ensuite.
+     */
+    public function validate(array $input): void
+    {
+        $data = Validator::validate($input, ['site_id' => 'required|int', 'period' => 'required|string|max:7', 'note' => 'string|max:500']);
+        StockPeriodService::bounds($data['period']);
+        $user = $this->auth->user() ?? throw new HttpException(401, 'errors.unauthenticated');
+        if (!$user->canAt('costs.validate', $data['site_id'])) {
+            throw HttpException::forbidden();
+        }
+        if ($data['period'] >= date('Y-m')) {
+            throw Validator::fail('period', 'period_not_ended');
+        }
+        $this->db->transaction(function () use ($data, $user): void {
+            if ($this->costs->validation($data['site_id'], $data['period']) !== null) {
+                throw Validator::fail('period', 'cost_already_validated');
+            }
+            $totals = $this->costs->monthlyTotals($data['period'], $data['site_id']);
+            $this->costs->validate($data['site_id'], $data['period'], $data['note'], $user->id);
+            $this->logger->log('cost_validate', 'cost_period', null, $data['site_id'], null,
+                ['period' => $data['period'], 'total' => (float) ($totals['total'] ?? 0), 'incomplete' => (int) ($totals['incomplete_count'] ?? 0), 'note' => $data['note']], $data['period']);
         });
     }
 

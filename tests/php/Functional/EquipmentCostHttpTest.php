@@ -93,9 +93,15 @@ final class EquipmentCostHttpTest extends DatabaseTestCase
         $lastMonth = date('Y-m', strtotime(date('Y-m-01') . ' -1 month'));
         $finance = $this->session('finance', [], true);
         $page = $this->http($finance, 'GET', "/costs?site_id={$this->site}&period=$lastMonth")->body;
-        self::assertStringContainsString('/costs/close', $page);
+        self::assertStringNotContainsString('/costs/close', $page);
+        self::assertStringContainsString('En attente de validation', $page);
         $manager = $this->session('manager', [$this->site]);
-        self::assertStringNotContainsString('/costs/close', $this->http($manager, 'GET', "/costs?site_id={$this->site}&period=$lastMonth")->body);
+        $managerPage = $this->http($manager, 'GET', "/costs?site_id={$this->site}&period=$lastMonth")->body;
+        self::assertStringNotContainsString('/costs/close', $managerPage);
+        self::assertStringContainsString('/costs/validate', $managerPage);
+        self::assertSame(403, $this->http($finance, 'POST', '/costs/validate', self::CSRF + ['site_id' => $this->site, 'period' => $lastMonth])->status);
+        self::assertSame(302, $this->http($manager, 'POST', '/costs/validate', self::CSRF + ['site_id' => $this->site, 'period' => $lastMonth])->status);
+        self::assertStringContainsString('/costs/close', $this->http($finance, 'GET', "/costs?site_id={$this->site}&period=$lastMonth")->body);
         self::assertSame(403, $this->http($manager, 'POST', '/costs/close', self::CSRF + ['site_id' => $this->site, 'period' => $lastMonth])->status);
 
         $res = $this->http($finance, 'POST', '/costs/close', self::CSRF + ['site_id' => $this->site, 'period' => $lastMonth, 'note' => 'RAS']);

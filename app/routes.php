@@ -152,6 +152,8 @@ return static function (Router $r): void {
     $r->get('/stock/data', [StockController::class, 'data'], ['permission' => 'stock.view']);
     $r->get('/stock/journal', [StockController::class, 'journal'], ['permission' => 'stock.view']);
     $r->get('/stock/journal/data', [StockController::class, 'journalData'], ['permission' => 'stock.view']);
+    $r->get('/stock/where', [StockController::class, 'where'], ['permission' => 'stock.view']);
+    $r->get('/stock/consumption', [StockController::class, 'consumption'], ['permission' => 'stock.view']);
     $r->get('/stock/periods', [StockController::class, 'periods'], ['permission' => 'stock.view']);
     $r->post('/stock/periods', [StockController::class, 'closePeriod'], ['permission' => 'stock.close']);
     $r->get('/closings', [\App\Controllers\ClosingController::class, 'index'], ['permission' => 'closings.view']);
@@ -250,6 +252,7 @@ return static function (Router $r): void {
     $r->post('/fuel', [EquipmentCostController::class, 'storeRefill'], ['permission' => 'fuel.record']);
     $r->get('/costs', [EquipmentCostController::class, 'index'], ['permission' => 'costs.view']);
     $r->get('/costs/data', [EquipmentCostController::class, 'data'], ['permission' => 'costs.view']);
+    $r->post('/costs/validate', [EquipmentCostController::class, 'validate'], ['permission' => 'costs.validate']);
     $r->post('/costs/close', [EquipmentCostController::class, 'close'], ['permission' => 'costs.close']);
     $r->post('/costs/charges', [EquipmentCostController::class, 'storeCharge'], ['permission' => 'costs.charge']);
     $r->get('/costs/{id}', [EquipmentCostController::class, 'show'], ['permission' => 'costs.view']);

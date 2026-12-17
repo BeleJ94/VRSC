@@ -107,6 +107,17 @@ final class EquipmentCostTest extends DatabaseTestCase
         return ['tank' => $tank, 'station' => $station, 'wo' => $wo, 'unknown' => $unknown];
     }
 
+    public function testDowntimeHoursAreBoundedByThePeriod(): void
+    {
+        $repo = $this->service($this->finance, EquipmentCostRepository::class);
+        $prev = date('Y-m', strtotime($this->lastMonth . '-01 -1 month'));
+        foreach ([[$prev . '-28 08:00:00', 'breakdown'], [$this->lastMonth . '-02 06:00:00', 'available'], [$this->lastMonth . '-10 08:00:00', 'maintenance'], [$this->lastMonth . '-10 20:00:00', 'available']] as [$at, $status]) {
+            $this->db->execute('INSERT INTO equipment_status_history (equipment_id, from_status, to_status, changed_at) VALUES (:e, NULL, :s, :at)', ['e' => $this->truck, 's' => $status, 'at' => $at]);
+        }
+        // 1er à 00 h → 2 à 06 h (30 h) + 12 h le 10.
+        self::assertSame(42.0, $repo->downtimeHours($this->truck, $this->lastMonth . '-01', date('Y-m-t', strtotime($this->lastMonth . '-01'))));
+    }
+
     public function testR8MonthlyCostAddsEveryComponentOnceAndFlagsMissingData(): void
     {
         $ids = $this->month();
@@ -118,6 +129,13 @@ final class EquipmentCostTest extends DatabaseTestCase
             array_map('floatval', array_intersect_key($row, array_flip(EquipmentCostRepository::KINDS)))
         );
         self::assertSame(475.0, (float) $row['total'], '250 + 30 + 40 + 40 + 20 + 80 + 15');
+        // OT correctif : pièces 70 + main-d'œuvre 20 + prestation 80 ; carburant, lubrifiant et péage hors OT.
+        self::assertSame([0.0, 170.0], [(float) $row['preventive'], (float) $row['corrective']]);
+        $refs = $this->db->fetchAll('SELECT document_ref FROM work_order_parts WHERE work_order_id = :w ORDER BY id', ['w' => $ids['wo']]);
+        self::assertCount(2, $refs);
+        self::assertMatchesRegularExpression('/^BS-/', (string) $refs[0]['document_ref']);
+        self::assertNotSame($refs[0]['document_ref'], $refs[1]['document_ref'], 'Un bon par sortie');
+        self::assertSame(1, (int) $this->value('SELECT COUNT(*) FROM stock_movements WHERE document_ref = :d', ['d' => $refs[0]['document_ref']]));
         self::assertSame(475.0, array_sum(array_map(static fn (string $k) => (float) $row[$k], EquipmentCostRepository::KINDS)), 'Le total est la somme des composantes');
 
         // Données manquantes signalées, jamais comptées pour zéro en silence : mécanicien sans taux, prestation sans montant.
@@ -255,6 +273,33 @@ final class EquipmentCostTest extends DatabaseTestCase
             self::assertArrayHasKey('period', $e->errors);
         }
         $this->costs($this->manager)->saveNote($this->truck, ['period' => $this->lastMonth, 'note' => 'Assurance annuelle imputée ce mois']);
+        // Validation du site obligatoire avant la clôture centrale ; seule la responsable du site (ou l'admin) valide.
+        try {
+            $costs->close(['site_id' => $this->site, 'period' => $this->lastMonth]);
+            self::fail('Clôture sans validation du site');
+        } catch (ValidationException $e) {
+            self::assertSame(t('validation.cost_not_validated'), $e->errors['period']);
+        }
+        try {
+            $costs->validate(['site_id' => $this->site, 'period' => $this->lastMonth]);
+            self::fail('La finance ne valide pas pour le site');
+        } catch (HttpException $e) {
+            self::assertSame(403, $e->status);
+        }
+        try {
+            $this->costs($this->manager)->validate(['site_id' => $this->site, 'period' => $this->period]);
+            self::fail('Mois en cours');
+        } catch (ValidationException $e) {
+            self::assertArrayHasKey('period', $e->errors);
+        }
+        $this->costs($this->manager)->validate(['site_id' => $this->site, 'period' => $this->lastMonth, 'note' => 'Complet']);
+        self::assertSame(1, (int) $this->value("SELECT COUNT(*) FROM activity_log WHERE action = 'cost_validate'"));
+        try {
+            $this->costs($this->manager)->validate(['site_id' => $this->site, 'period' => $this->lastMonth]);
+            self::fail('Double validation');
+        } catch (ValidationException $e) {
+            self::assertArrayHasKey('period', $e->errors);
+        }
         self::assertSame(1, $costs->close(['site_id' => $this->site, 'period' => $this->lastMonth, 'note' => 'Validé en comité']));
         $closing = $this->service($this->finance, EquipmentCostRepository::class)->closing($this->site, $this->lastMonth);
         self::assertSame(['Validé en comité', $this->finance], [$closing['note'], (int) $closing['closed_by']]);

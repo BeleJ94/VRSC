@@ -1,7 +1,7 @@
 <?php
 /**
  * Rapport mensuel des coûts par équipement, classé du plus coûteux au moins coûteux, avec validation mensuelle par site.
- * @var string $period  @var array $sites  @var array $categories  @var array $totals  @var array $filters  @var array|null $closing  @var bool $canClose
+ * @var string $period  @var array $sites  @var array $categories  @var array $totals  @var array $filters  @var array|null $closing  @var bool $canClose  @var array|null $validation  @var bool $canValidate  @var array $costCenters
  */
 $kindLabels = ['fuel' => 'cost_kind.fuel', 'parts' => 'cost_kind.parts', 'lubricants' => 'cost_kind.lubricants', 'tyres_filters' => 'cost_kind.tyres_filters',
     'labor' => 'cost_kind.labor', 'external' => 'cost_kind.external', 'other' => 'cost_kind.other'];
@@ -83,6 +83,15 @@ $variation = (float) ($totals['total'] ?? 0) - (float) ($totals['prev_total'] ??
             </select>
         </div>
         <div class="field">
+            <label for="filter-cc"><?= e(t('fields.cost_center_id')) ?></label>
+            <select id="filter-cc" name="cost_center_id" class="input" data-filter>
+                <option value=""><?= e(t('common.all')) ?></option>
+                <?php foreach ($costCenters as $cc): ?>
+                    <option value="<?= e($cc['id']) ?>"<?= (int) $filters['cost_center_id'] === (int) $cc['id'] ? ' selected' : '' ?>><?= e($cc['code'] . ' – ' . $cc['name']) ?></option>
+                <?php endforeach; ?>
+            </select>
+        </div>
+        <div class="field">
             <label for="filter-flag"><?= e(t('costs.show')) ?></label>
             <select id="filter-flag" name="flag" class="input" data-filter>
                 <option value=""><?= e(t('common.all')) ?></option>
@@ -98,7 +107,28 @@ $variation = (float) ($totals['total'] ?? 0) - (float) ($totals['prev_total'] ??
     <p class="hint small"><?= e(t('costs.rule')) ?></p>
 </section>
 
-<?php if ($canClose && $closing === null): ?>
+<?php if ($closing === null && $filters['site_id'] !== null && $period < date('Y-m')): ?>
+<section class="card">
+    <div class="card__title"><h2><?= e(t('costs.validate_title', ['period' => $period])) ?></h2></div>
+    <?php if ($validation !== null): ?>
+        <p><span class="badge badge--done"><?= e(t('costs.validated_by', ['name' => $validation['validated_by_name'] ?? '—', 'date' => format_date($validation['validated_at'])])) ?></span>
+            <?php if ($validation['note']): ?> <span class="muted small"><?= e($validation['note']) ?></span><?php endif; ?></p>
+    <?php elseif ($canValidate): ?>
+        <form method="post" action="<?= e(url('/costs/validate')) ?>" class="filters" data-confirm="<?= e(t('costs.validate_confirm', ['period' => $period])) ?>">
+            <?= csrf_field() ?>
+            <input type="hidden" name="site_id" value="<?= e($filters['site_id']) ?>">
+            <input type="hidden" name="period" value="<?= e($period) ?>">
+            <?= $view->partial('partials/field', ['name' => 'note', 'labelKey' => 'fields.note', 'type' => 'text', 'value' => '', 'attrs' => ['maxlength' => 500],
+                'hint' => (int) ($totals['incomplete_count'] ?? 0) > 0 ? t('costs.close_warning', ['count' => (int) $totals['incomplete_count']]) : t('costs.validate_hint')]) ?>
+            <div class="field"><button type="submit" class="btn btn--primary"><i data-lucide="badge-check"></i><?= e(t('costs.validate')) ?></button></div>
+        </form>
+    <?php else: ?>
+        <p><span class="badge badge--waiting_part"><?= e(t('costs.awaiting_validation')) ?></span></p>
+    <?php endif; ?>
+</section>
+<?php endif; ?>
+
+<?php if ($canClose && $closing === null && $validation !== null): ?>
 <section class="card">
     <div class="card__title"><h2><?= e(t('costs.close_title', ['period' => $period])) ?></h2></div>
     <form method="post" action="<?= e(url('/costs/close')) ?>" class="filters">

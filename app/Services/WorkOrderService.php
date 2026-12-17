@@ -47,6 +47,7 @@ final class WorkOrderService
         private readonly AssignmentRepository $assignments,
         private readonly PersonnelRepository $personnel,
         private readonly EquipmentReleaseService $releases,
+        private readonly NumberingService $numbering,
     ) {
     }
 
@@ -330,12 +331,15 @@ final class WorkOrderService
             }
             $part = $this->parts->find($data['part_id']) ?? throw Validator::fail('part_id', 'exists');
             $cost = $this->stock->costOf((int) $part['id'], (int) $wo['site_id']) ?? (float) $part['unit_cost'];
-            $this->stock->move((int) $part['id'], (int) $wo['site_id'], 'out', $data['quantity'], $wo['reference'], $id, (int) $wo['equipment_id']);
+            // Chaque sortie a son bon numéroté : il relie le mouvement de stock, l'OT et le coût de l'engin.
+            $bon = $this->numbering->next('BS');
+            $this->stock->move((int) $part['id'], (int) $wo['site_id'], 'out', $data['quantity'], $wo['reference'], $id, (int) $wo['equipment_id'], ['document_ref' => $bon]);
             $meters = $this->equipment->find((int) $wo['equipment_id']);
             $this->workOrders->addPart(
                 $id, (int) $part['id'], $data['quantity'], $cost, $this->auth->user()?->id,
                 isset($meters['hour_meter']) ? (int) $meters['hour_meter'] : null,
                 isset($meters['odometer_km']) ? (int) $meters['odometer_km'] : null,
+                $bon,
             );
             $this->logger->log(
                 'part_consumed',
@@ -343,8 +347,8 @@ final class WorkOrderService
                 $id,
                 (int) $wo['site_id'],
                 null,
-                ['part_id' => (int) $part['id'], 'reference' => $part['reference'], 'quantity' => $data['quantity']],
-                $wo['reference'] . ' : ' . $data['quantity'] . ' × ' . $part['reference']
+                ['part_id' => (int) $part['id'], 'reference' => $part['reference'], 'quantity' => $data['quantity'], 'document_ref' => $bon],
+                $wo['reference'] . ' : ' . $data['quantity'] . ' × ' . $part['reference'] . ' (' . $bon . ')'
             );
         });
     }

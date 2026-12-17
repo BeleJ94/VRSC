@@ -56,6 +56,7 @@ final class EquipmentService
             'tank_capacity_l' => 'int|min:1|max:20000',
             'notes' => 'string|max:5000',
             'project_id' => 'int',
+            'cost_center_id' => 'int',
             'year_made' => 'int|min:1950|max:2100',
             'power_value' => 'numeric|min:0.1|max:99999',
             'power_unit' => 'in:' . implode(',', EquipmentInfo::POWER_UNITS),
@@ -186,6 +187,9 @@ final class EquipmentService
         }
         if ($data['acquired_at'] !== null && $data['acquired_at'] > date('Y-m-d')) {
             throw Validator::fail('acquired_at', 'stock_future');
+        }
+        if ($data['cost_center_id'] !== null && !$this->db->fetchValue('SELECT 1 FROM cost_centers WHERE id = :id AND is_active = 1', ['id' => $data['cost_center_id']])) {
+            throw Validator::fail('cost_center_id', 'exists');
         }
         if ($data['project_id'] !== null) {
             $project = $this->db->fetchOne('SELECT site_id FROM projects WHERE id = :id', ['id' => $data['project_id']]);

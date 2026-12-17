@@ -90,6 +90,12 @@ final class PurchaseController extends Controller
             'projects' => $beneficiaries['projects'],
             'equipment' => $beneficiaries['equipment'],
             'parts' => $this->db->fetchAll('SELECT id, reference, name, unit FROM parts WHERE is_active = 1 ORDER BY reference LIMIT 2000'),
+            // OT encore ouverts des sites de l'utilisateur, pour rattacher le besoin.
+            'workOrders' => array_values(array_filter($this->db->fetchAll(
+                "SELECT w.id, w.reference, w.title, w.site_id, e.code FROM work_orders w JOIN equipment e ON e.id = w.equipment_id
+                  WHERE w.status IN ('open', 'in_progress', 'waiting_part') ORDER BY w.id DESC LIMIT 500"
+            ), static fn (array $w): bool => $user->canAt('edb.create', (int) $w['site_id']))),
+            'workOrderId' => $request->int('work_order_id'),
             'siteId' => $this->siteFilter($request) ?? (count($sites) === 1 ? (int) $sites[0]['id'] : null),
         ]);
     }

@@ -24,13 +24,14 @@ final class EquipmentRepository extends Repository
         e.created_at, e.updated_at, s.name AS site, s.code AS site_code, s.activity AS site_activity, c.name AS category, c.family AS category_family,
         e.meter_basis AS meter_basis_override, COALESCE(e.meter_basis, c.meter_basis, \'hours\') AS meter_basis,
         e.fuel_gauge_id, e.tank_capacity_l, e.fuel_liters,
-        e.project_id, p.code AS project_code, p.name AS project, e.year_made, e.power_value, e.power_unit, e.capacity_value, e.capacity_unit,
+        e.project_id, p.code AS project_code, p.name AS project, e.cost_center_id, cc.code AS cost_center_code, cc.name AS cost_center, e.year_made, e.power_value, e.power_unit, e.capacity_value, e.capacity_unit,
         e.color, e.acquired_at, e.owner_name, e.not_applicable, e.fuel_reference, mo.fuel_reference AS model_fuel_reference';
 
     private const FROM = 'equipment e
         JOIN sites s ON s.id = e.site_id
         LEFT JOIN equipment_categories c ON c.id = e.category_id
         LEFT JOIN projects p ON p.id = e.project_id
+        LEFT JOIN cost_centers cc ON cc.id = e.cost_center_id
         LEFT JOIN equipment_models mo ON mo.id = e.model_id';
 
     public function datatable(DataTableRequest $dt, array $filters): array
@@ -147,11 +148,11 @@ final class EquipmentRepository extends Repository
             'INSERT INTO equipment (site_id, category_id, brand_id, model_id, code, name, brand, model, serial_number, chassis_number,
                                     plate_number, commissioned_at, hour_meter, odometer_km, meter_basis, fuel_gauge_id, tank_capacity_l, ownership, contract_ref, contract_party,
                                     contract_start, contract_end, assignment, status, notes,
-                                    project_id, year_made, power_value, power_unit, capacity_value, capacity_unit, color, acquired_at, owner_name, not_applicable, fuel_reference)
+                                    project_id, cost_center_id, year_made, power_value, power_unit, capacity_value, capacity_unit, color, acquired_at, owner_name, not_applicable, fuel_reference)
              VALUES (:site_id, :category_id, :brand_id, :model_id, :code, :name, :brand, :model, :serial_number, :chassis_number,
                      :plate_number, :commissioned_at, :hour_meter, :odometer_km, :meter_basis, :fuel_gauge_id, :tank_capacity_l, :ownership, :contract_ref, :contract_party,
                      :contract_start, :contract_end, :assignment, :status, :notes,
-                     :project_id, :year_made, :power_value, :power_unit, :capacity_value, :capacity_unit, :color, :acquired_at, :owner_name, :not_applicable, :fuel_reference)',
+                     :project_id, :cost_center_id, :year_made, :power_value, :power_unit, :capacity_value, :capacity_unit, :color, :acquired_at, :owner_name, :not_applicable, :fuel_reference)',
             self::params($data) + ['status' => $data['status'] ?? 'available', 'odometer_km' => $data['odometer_km'] ?? null]
         );
     }
@@ -167,7 +168,7 @@ final class EquipmentRepository extends Repository
                     fuel_gauge_id = :fuel_gauge_id, tank_capacity_l = :tank_capacity_l,
                     ownership = :ownership, contract_ref = :contract_ref, contract_party = :contract_party,
                     contract_start = :contract_start, contract_end = :contract_end, assignment = :assignment, notes = :notes,
-                    project_id = :project_id, year_made = :year_made, power_value = :power_value, power_unit = :power_unit,
+                    project_id = :project_id, cost_center_id = :cost_center_id, year_made = :year_made, power_value = :power_value, power_unit = :power_unit,
                     capacity_value = :capacity_value, capacity_unit = :capacity_unit, color = :color, acquired_at = :acquired_at,
                     owner_name = :owner_name, not_applicable = :not_applicable, fuel_reference = :fuel_reference
               WHERE id = :id AND $scopeSql",
@@ -371,6 +372,7 @@ final class EquipmentRepository extends Repository
             'tank_capacity_l' => $data['tank_capacity_l'] ?? null,
             'notes' => $data['notes'] ?? null,
             'project_id' => $data['project_id'] ?? null,
+            'cost_center_id' => $data['cost_center_id'] ?? null,
             'year_made' => $data['year_made'] ?? null,
             'power_value' => $data['power_value'] ?? null,
             'power_unit' => $data['power_unit'] ?? null,

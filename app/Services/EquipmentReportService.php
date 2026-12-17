@@ -93,6 +93,7 @@ final class EquipmentReportService
             [t('fields.category_id'), $e['category'] ?? '—'],
             [t('fields.site_id'), $e['site'] ?? '—'],
             [t('fields.project_id'), $e['project'] ? ($e['project_code'] . ' – ' . $e['project']) : '—'],
+            [t('fields.cost_center_id'), $e['cost_center'] ? ($e['cost_center_code'] . ' – ' . $e['cost_center']) : '—'],
             [t('fields.serial_number'), $e['serial_number'] ?: '—'],
             [t('fields.chassis_number'), $e['chassis_number'] ?: '—'],
             [t('fields.plate_number'), $e['plate_number'] ?: '—'],

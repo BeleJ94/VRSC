@@ -90,7 +90,7 @@ test('le rendu HTML échappe les données utilisateur', () => {
     vat_summary: { label: evil, detail: evil, documents: 2, taxable: 10, exempt: 0, out_of_scope: 0, unspecified: 0, deductible: 1.6, non_deductible: 0, total: 11.6 },
     finance_summary: { label: evil, requested: 1, approved: 1, engaged: 1, paid: 1, remaining: 0, advances: 0 },
     equipment_costs: { code: evil, name: evil, site: evil, category: evil, meter_basis: 'hours', usage_value: null, fuel: 1, parts: 2, tyres_filters: 1, lubricants: 1,
-      labor: 0, external: 3, other: 0, total: 8, missing_count: 1, unit_cost: null, prev_total: 2, ytd_total: 10, fuel_ratio: 1.5, fuel_alert: 'over', meter_alert: 1 },
+      labor: 0, external: 3, other: 0, total: 8, preventive: 1, corrective: 4, missing_count: 1, unit_cost: null, prev_total: 2, ytd_total: 10, fuel_ratio: 1.5, fuel_alert: 'over', meter_alert: 1 },
     fuel_refills: { refill_date: '2026-01-05', reference: evil, voucher_ref: evil, equipment: evil, equipment_name: evil, site: evil, litres: 10, amount: null,
       hour_meter: 100, odometer_km: null, meter_alert: evil, source: 'external', station: evil, user: evil },
     drill_payments: { reference: evil, date: '2026-01-05', site: evil, party: evil, kind: 'expense', category: 'other', status: 'paid', amount: 10, link: evil },
