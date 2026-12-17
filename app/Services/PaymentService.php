@@ -11,9 +11,8 @@ use App\Repositories\FinanceRepository;
 use App\Security\Auth;
 
 /**
- * Factures fournisseurs et décaissements (cahier des charges § 7).
+ * Décaissements (cahier des charges § 7). Les factures sont enregistrées par SupplierInvoiceService.
  *
- * - Une facture (fournisseur + numéro) ne s'enregistre qu'une fois, toujours contre une commande, sans dépasser son montant.
  * - Un décaissement se rattache à une facture, à un EDB approuvé (avance à justifier) ou constitue une dépense directe
  *   dont l'approbation vaut engagement. Circuit : vérification Finance → approbation → paiement par un caissier.
  * - Le payeur n'est ni le demandeur ni un approbateur ; une preuve de paiement est obligatoire.
@@ -33,68 +32,6 @@ final class PaymentService
         private readonly ActivityLogger $logger,
         private readonly Auth $auth,
     ) {
-    }
-
-    // --- Factures -------------------------------------------------------------------
-
-    /** @param array|null $file scan de la facture (entrée de $_FILES) */
-    public function recordInvoice(array $input, ?array $file = null): int
-    {
-        $data = Validator::validate($input, [
-            'order_id' => 'required|int',
-            'invoice_number' => 'required|string|max:60',
-            'invoice_date' => 'required|date',
-            'due_date' => 'date',
-            'amount' => 'required|numeric|min:0.01|max:100000000000',
-            'note' => 'string|max:255',
-        ]);
-        $data['invoice_number'] = mb_strtoupper(preg_replace('/\s+/', '', $data['invoice_number']) ?? '');
-        if ($data['due_date'] !== null && $data['due_date'] < $data['invoice_date']) {
-            throw Validator::fail('due_date', 'period_order');
-        }
-
-        return $this->db->transaction(function () use ($data, $file): int {
-            $order = $this->db->fetchOne('SELECT * FROM purchase_orders WHERE id = :id FOR UPDATE', ['id' => $data['order_id']]);
-            if ($order === null || $order['status'] === 'cancelled') {
-                throw Validator::fail('order_id', 'exists');
-            }
-            if (!($this->auth->user()?->canAt('finance.invoice', (int) $order['site_id']) ?? false)) {
-                throw HttpException::forbidden();
-            }
-            // Contrôle d'identifiant : même fournisseur, même numéro = même facture.
-            if ($this->finance->invoiceNumberExists((int) $order['supplier_id'], $data['invoice_number'])) {
-                throw Validator::fail('invoice_number', 'invoice_duplicate');
-            }
-            $figures = $this->finance->orderFigures((int) $order['id']);
-            if ((float) $figures['invoiced'] + $data['amount'] > (float) $figures['ordered'] + 0.005) {
-                throw Validator::fail('amount', 'invoice_over_order', ['max' => format_money((float) $figures['ordered'] - (float) $figures['invoiced'])]);
-            }
-            $id = $this->finance->createInvoice($data + [
-                'supplier_id' => (int) $order['supplier_id'], 'site_id' => (int) $order['site_id'], 'created_by' => $this->auth->user()?->id,
-            ]);
-            if ($file !== null && ($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
-                $this->attachments->add('supplier_invoice', $id, (int) $order['site_id'], $file, 'invoice');
-            }
-            $this->logger->log('create', 'supplier_invoice', $id, (int) $order['site_id'], null, $data, $data['invoice_number'] . ' – ' . $order['reference']);
-
-            return $id;
-        });
-    }
-
-    public function cancelInvoice(int $id, string $reason): void
-    {
-        $reason = trim($reason);
-        if ($reason === '') {
-            throw Validator::fail('cancel_reason', 'required');
-        }
-        $this->db->transaction(function () use ($id, $reason): void {
-            $invoice = $this->finance->findInvoice($id, true) ?? throw HttpException::notFound();
-            if ($invoice['status'] !== 'recorded' || (float) $invoice['paid'] > 0 || (float) $invoice['in_progress'] > 0) {
-                throw Validator::fail('cancel_reason', 'invoice_not_cancellable');
-            }
-            $this->finance->cancelInvoice($id, mb_substr($reason, 0, 255));
-            $this->logger->log('transition', 'supplier_invoice', $id, (int) $invoice['site_id'], ['status' => 'recorded'], ['status' => 'cancelled', 'reason' => $reason], $invoice['invoice_number']);
-        });
     }
 
     // --- Demandes de décaissement -----------------------------------------------------
@@ -195,7 +132,8 @@ final class PaymentService
             if ($payment['invoice_id'] !== null) {
                 $invoice = $this->db->fetchOne('SELECT * FROM supplier_invoices WHERE id = :id FOR UPDATE', ['id' => $payment['invoice_id']]);
                 $paid = (float) $this->db->fetchValue("SELECT COALESCE(SUM(amount), 0) FROM payment_requests WHERE invoice_id = :i AND status = 'paid'", ['i' => $payment['invoice_id']]);
-                if ($invoice === null || $invoice['status'] !== 'recorded' || $paid + (float) $payment['amount'] > (float) $invoice['amount'] + 0.005) {
+                $notes = (float) $this->db->fetchValue("SELECT COALESCE(SUM(amount), 0) FROM supplier_invoices WHERE parent_id = :i AND status = 'recorded'", ['i' => $payment['invoice_id']]);
+                if ($invoice === null || $invoice['status'] !== 'recorded' || $paid + (float) $payment['amount'] > (float) $invoice['amount'] + $notes + 0.005) {
                     throw Validator::fail('status', 'payment_duplicate');
                 }
             }
@@ -308,7 +246,7 @@ final class PaymentService
     private function fromInvoice(array $data): array
     {
         $invoice = $data['invoice_id'] !== null ? $this->finance->findInvoice($data['invoice_id'], true) : null;
-        if ($invoice === null || $invoice['status'] !== 'recorded') {
+        if ($invoice === null || $invoice['status'] !== 'recorded' || $invoice['doc_type'] !== 'invoice') {
             throw Validator::fail('invoice_id', 'exists');
         }
         if ($data['amount'] > (float) $invoice['payable'] + 0.005) {

@@ -55,36 +55,13 @@ final class FinanceController extends Controller
 
     public function invoices(Request $request): Response
     {
-        $orders = $this->db->fetchAll(
-            "SELECT o.id, o.reference, sup.name AS supplier, o.total_amount FROM purchase_orders o JOIN suppliers sup ON sup.id = o.supplier_id
-              WHERE o.status <> 'cancelled' ORDER BY o.id DESC LIMIT 500"
-        );
-        $scope = $this->user()->scopeFor('finance.invoice');
-        $visible = array_column($this->db->fetchAll('SELECT id, site_id FROM purchase_orders'), 'site_id', 'id');
-
         return $this->render('finance/invoices', [
             'title' => t('finance.invoices'),
             'invoices' => $this->finance->invoices(['unpaid' => $request->string('unpaid') === '1', 'site_id' => $this->siteFilter($request)]),
-            'orders' => array_values(array_filter($orders, static fn (array $o): bool => $scope->allows((int) ($visible[$o['id']] ?? 0)))),
-            'orderId' => $request->int('order_id'),
             'unpaidOnly' => $request->string('unpaid') === '1',
             'canRecord' => $this->user()->can('finance.invoice'),
             'canRequest' => $this->user()->can('finance.request'),
         ]);
-    }
-
-    public function storeInvoice(Request $request): Response
-    {
-        $this->payments->recordInvoice($request->body, $request->file('invoice_file'));
-
-        return $this->redirect('/finance/invoices', t('flash.created'));
-    }
-
-    public function cancelInvoice(Request $request, array $params): Response
-    {
-        $this->payments->cancelInvoice($this->id($params), (string) $request->string('cancel_reason'));
-
-        return $this->redirect('/finance/invoices', t('flash.updated'));
     }
 
     // --- Décaissements ----------------------------------------------------------------

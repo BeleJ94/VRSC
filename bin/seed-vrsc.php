@@ -32,6 +32,7 @@ use App\Services\EquipmentDocumentService;
 use App\Services\EquipmentService;
 use App\Services\FleetTransferService;
 use App\Services\PaymentService;
+use App\Services\SupplierInvoiceService;
 use App\Services\PreventiveService;
 use App\Services\PurchaseOrderService;
 use App\Services\PurchaseRequestService;
@@ -764,9 +765,12 @@ while ($day <= $last) {
             continue;
         }
         if ($b['stage'] === 'invoice') {
-            $amount = (float) $db->fetchValue('SELECT total_amount FROM purchase_orders WHERE id = :o', ['o' => $b['order']]);
-            $invoice = (int) attempt('facture', static fn () => svc($u['finance'], PaymentService::class)->recordInvoice(['order_id' => $b['order'], 'invoice_number' => 'F' . date('Y', SeedClock::$now) . '-' . mt_rand(10000, 99999),
-                'invoice_date' => $date, 'amount' => (string) $amount], chance(0.7) ? proof('facture.pdf') : null));
+            $net = (float) $db->fetchValue('SELECT total_amount FROM purchase_orders WHERE id = :o', ['o' => $b['order']]);
+            $vat = round($net * 0.16, 2);
+            $amount = $net + $vat;
+            $invoice = (int) attempt('facture', static fn () => svc($u['finance'], SupplierInvoiceService::class)->record(['order_id' => $b['order'], 'invoice_number' => 'F' . date('Y', SeedClock::$now) . '-' . mt_rand(10000, 99999),
+                'invoice_date' => $date, 'amount' => (string) $amount,
+                'lines' => [['label' => 'Fournitures selon bon de commande', 'quantity' => '1', 'unit_price' => (string) $net, 'is_deductible' => '1', 'vat_rate_id' => $db->fetchValue("SELECT id FROM vat_rates WHERE code = 'TVA16'")]]], chance(0.7) ? proof('facture.pdf') : null));
             if ($invoice > 0) {
                 $pay = (int) attempt('demande de décaissement', static fn () => svc($u['buyer'], PaymentService::class)->request(['kind' => 'invoice', 'invoice_id' => $invoice, 'amount' => (string) $amount, 'reason' => 'Règlement de la facture fournisseur']));
                 if ($pay > 0) {

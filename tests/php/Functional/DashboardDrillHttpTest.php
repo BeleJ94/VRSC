@@ -81,7 +81,7 @@ final class DashboardDrillHttpTest extends DatabaseTestCase
         $unpaid = $this->json($finance, '/dashboard/drill/invoices?draw=1&unpaid=1')['data'];
         self::assertSame([['F-1', 200.0, 300.0]], array_map(static fn (array $r): array => [$r['reference'], (float) $r['paid'], (float) $r['unpaid']], $unpaid));
         self::assertSame(1, $this->json($finance, '/dashboard/drill/invoices?draw=1&overdue=1')['recordsFiltered']);
-        self::assertStringEndsWith('/purchases/' . $order, $unpaid[0]['link']);
+        self::assertStringEndsWith('/finance/invoices/' . $invoice, $unpaid[0]['link']);
         // Commandes : en cours, en retard, par fournisseur ; hors périmètre exclu.
         $this->db->execute("UPDATE purchase_orders SET status = 'issued', expected_on = CURDATE() - INTERVAL 3 DAY WHERE id = :id", ['id' => $order]);
         $orders = $this->json($finance, '/dashboard/drill/orders?draw=1&status=issued,partially_received')['data'];

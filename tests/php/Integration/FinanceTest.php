@@ -15,6 +15,7 @@ use App\Services\CashService;
 use App\Services\PaymentService;
 use App\Services\PurchaseOrderService;
 use App\Services\PurchaseRequestService;
+use App\Services\SupplierInvoiceService;
 use Tests\DatabaseTestCase;
 
 /**
@@ -79,6 +80,13 @@ final class FinanceTest extends DatabaseTestCase
         return $this->svc($user, PaymentService::class);
     }
 
+    /** Facture d'une ligne exonérée : le montant HT est aussi le montant à payer. */
+    private function recordInvoice(int $user, int $order, string $number, string $amount, ?array $file = null): int
+    {
+        return $this->svc($user, SupplierInvoiceService::class)->record(['order_id' => $order, 'invoice_number' => $number, 'invoice_date' => date('Y-m-d'), 'amount' => $amount,
+            'lines' => [['label' => 'Filtres', 'quantity' => '1', 'unit_price' => $amount, 'vat_rate_id' => $this->value("SELECT id FROM vat_rates WHERE code = 'EXO'")]]], $file);
+    }
+
     private function file(string $name = 'preuve.pdf'): array
     {
         return ['tmp_name' => $this->pdf, 'name' => $name, 'size' => filesize($this->pdf), 'error' => UPLOAD_ERR_OK];
@@ -131,21 +139,21 @@ final class FinanceTest extends DatabaseTestCase
 
         // Facture : contre la commande, numéro unique par fournisseur, sans dépasser la commande.
         try {
-            $this->payments($this->requester)->recordInvoice(['order_id' => $order, 'invoice_number' => 'F1', 'invoice_date' => date('Y-m-d'), 'amount' => '200']);
+            $this->recordInvoice($this->requester, $order, 'F1', '200');
             self::fail('Un demandeur n\'enregistre pas de facture');
         } catch (HttpException $e) {
             self::assertSame(403, $e->status);
         }
-        $invoice = $this->payments($this->finance)->recordInvoice(['order_id' => $order, 'invoice_number' => 'f 2026/001', 'invoice_date' => date('Y-m-d'), 'amount' => '120'], $this->file('facture.pdf'));
+        $invoice = $this->recordInvoice($this->finance, $order, 'f 2026/001', '120', $this->file('facture.pdf'));
         self::assertSame('F2026/001', $this->value('SELECT invoice_number FROM supplier_invoices WHERE id = :id', ['id' => $invoice]));
         try {
-            $this->payments($this->finance)->recordInvoice(['order_id' => $order, 'invoice_number' => 'F2026/001', 'invoice_date' => date('Y-m-d'), 'amount' => '50']);
+            $this->recordInvoice($this->finance, $order, 'F2026/001', '50');
             self::fail('Même facture saisie deux fois');
         } catch (ValidationException $e) {
             self::assertArrayHasKey('invoice_number', $e->errors);
         }
         try {
-            $this->payments($this->finance)->recordInvoice(['order_id' => $order, 'invoice_number' => 'F2026/002', 'invoice_date' => date('Y-m-d'), 'amount' => '90']);
+            $this->recordInvoice($this->finance, $order, 'F2026/002', '90');
             self::fail('Facturé au-delà de la commande');
         } catch (ValidationException $e) {
             self::assertArrayHasKey('amount', $e->errors);
@@ -215,7 +223,7 @@ final class FinanceTest extends DatabaseTestCase
         self::assertSame(['approved', 120.0], [$report['display_status'], (float) $report['paid_amount']], 'Décaissé visible, statut inchangé');
 
         // Double paiement : même référence de virement refusée ; solde de la commande facturé puis réglé.
-        $second = $this->payments($this->finance)->recordInvoice(['order_id' => $order, 'invoice_number' => 'F2026/002', 'invoice_date' => date('Y-m-d'), 'amount' => '80']);
+        $second = $this->recordInvoice($this->finance, $order, 'F2026/002', '80');
         $payment2 = $this->payments($this->buyer)->request(['kind' => 'invoice', 'invoice_id' => $second, 'amount' => '80', 'reason' => 'Solde']);
         $this->approvePayment($payment2);
         try {
@@ -236,7 +244,7 @@ final class FinanceTest extends DatabaseTestCase
 
         // Une facture réglée ne s'annule plus.
         $this->expectException(ValidationException::class);
-        $this->payments($this->finance)->cancelInvoice($invoice, 'Erreur');
+        $this->svc($this->finance, SupplierInvoiceService::class)->cancel($invoice, 'Erreur');
     }
 
     public function testPayerIsNeitherRequesterNorApprover(): void
@@ -415,7 +423,7 @@ final class FinanceTest extends DatabaseTestCase
     public function testSpendReportDistinguishesRequestedApprovedEngagedPaid(): void
     {
         [, $order] = $this->order(); // engagement de 200 (pièces)
-        $invoice = $this->payments($this->finance)->recordInvoice(['order_id' => $order, 'invoice_number' => 'F1', 'invoice_date' => date('Y-m-d'), 'amount' => '200']);
+        $invoice = $this->recordInvoice($this->finance, $order, 'F1', '200');
         $paid = $this->payments($this->buyer)->request(['kind' => 'invoice', 'invoice_id' => $invoice, 'amount' => '150', 'reason' => 'Acompte']);
         $this->approvePayment($paid);
         $this->payments($this->cashier)->pay($paid, ['payment_method_id' => $this->method('VIREMENT'), 'payment_reference' => 'V1'], $this->file());

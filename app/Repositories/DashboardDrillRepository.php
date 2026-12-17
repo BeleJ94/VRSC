@@ -80,12 +80,13 @@ final class DashboardDrillRepository extends Repository
     public function invoices(DataTableRequest $dt, array $filters): array
     {
         [$scope, $params] = $this->scope->clause('i.site_id');
-        $base = $this->db->pdo()->quote(url('/purchases/'));
+        $base = $this->db->pdo()->quote(url('/finance/invoices/'));
         $source = "(SELECT i.id, i.site_id, i.invoice_number AS reference, i.invoice_date AS date, i.due_date, s.name AS site, sp.name AS party, i.amount,
-                           COALESCE(pd.paid, 0) AS paid, i.amount - COALESCE(pd.paid, 0) AS unpaid, CONCAT($base, i.order_id) AS link
+                           COALESCE(pd.paid, 0) AS paid, i.amount + COALESCE(nt.notes, 0) - COALESCE(pd.paid, 0) AS unpaid, CONCAT($base, i.id) AS link
                       FROM supplier_invoices i JOIN sites s ON s.id = i.site_id JOIN suppliers sp ON sp.id = i.supplier_id
                       LEFT JOIN (SELECT invoice_id, SUM(amount) AS paid FROM payment_requests WHERE status = 'paid' AND invoice_id IS NOT NULL GROUP BY invoice_id) pd ON pd.invoice_id = i.id
-                     WHERE i.status = 'recorded' AND $scope) x";
+                      LEFT JOIN (SELECT parent_id, SUM(amount) AS notes FROM supplier_invoices WHERE parent_id IS NOT NULL AND status = 'recorded' GROUP BY parent_id) nt ON nt.parent_id = i.id
+                     WHERE i.status = 'recorded' AND i.doc_type = 'invoice' AND $scope) x";
         $where = [];
         $fp = [];
         self::common($filters, $where, $fp);
@@ -108,7 +109,7 @@ final class DashboardDrillRepository extends Repository
         $orderUrl = $pdo->quote(url('/purchases/'));
         $payUrl = $pdo->quote(url('/finance/payments/'));
         $source = "(SELECT o.id, o.site_id, o.reference, o.ordered_at AS date, s.name AS site, sp.name AS party, r.category, 'order' AS kind,
-                           o.total_amount AS amount, o.status, CONCAT($orderUrl, o.id) AS link
+                           " . FinanceRepository::ORDER_ENGAGED . " AS amount, o.status, CONCAT($orderUrl, o.id) AS link
                       FROM purchase_orders o JOIN purchase_requests r ON r.id = o.request_id JOIN sites s ON s.id = o.site_id JOIN suppliers sp ON sp.id = o.supplier_id
                      WHERE o.status <> 'cancelled' AND $scopeO
                     UNION ALL

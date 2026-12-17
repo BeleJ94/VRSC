@@ -84,7 +84,7 @@ final class ExecutiveDashboardRepository extends Repository
 
         return $this->byMonth(
             "SELECT m, SUM(v) AS v FROM (
-                SELECT DATE_FORMAT(o.ordered_at, '%Y-%m') AS m, o.total_amount AS v FROM purchase_orders o
+                SELECT DATE_FORMAT(o.ordered_at, '%Y-%m') AS m, " . FinanceRepository::ORDER_ENGAGED . " AS v FROM purchase_orders o
                  WHERE o.status <> 'cancelled' AND o.ordered_at BETWEEN :f AND :t AND $so
                 UNION ALL
                 SELECT DATE_FORMAT(p.approved_at, '%Y-%m'), p.amount FROM payment_requests p
@@ -164,7 +164,7 @@ final class ExecutiveDashboardRepository extends Repository
                        IF(p.kind <> 'invoice' AND p.status IN ('approved', 'paid') AND p.approved_at BETWEEN :f2 AND :t2, p.amount, 0) AS engaged
                   FROM payment_requests p WHERE $sp
                 UNION ALL
-                SELECT o.site_id, 0, o.total_amount FROM purchase_orders o WHERE o.status <> 'cancelled' AND o.ordered_at BETWEEN :f3 AND :t3 AND $so
+                SELECT o.site_id, 0, " . FinanceRepository::ORDER_ENGAGED . " FROM purchase_orders o WHERE o.status <> 'cancelled' AND o.ordered_at BETWEEN :f3 AND :t3 AND $so
              ) z GROUP BY site_id",
             ['f' => $from . ' 00:00:00', 't' => $to . ' 23:59:59', 'f2' => $from . ' 00:00:00', 't2' => $to . ' 23:59:59', 'f3' => $from . ' 00:00:00', 't3' => $to . ' 23:59:59'] + $po + $pp
         );
@@ -193,7 +193,7 @@ final class ExecutiveDashboardRepository extends Repository
                   LEFT JOIN purchase_requests r ON r.id = o2.request_id
                  WHERE $sp
                 UNION ALL
-                SELECT r.category, 0, o.total_amount FROM purchase_orders o JOIN purchase_requests r ON r.id = o.request_id
+                SELECT r.category, 0, " . FinanceRepository::ORDER_ENGAGED . " FROM purchase_orders o JOIN purchase_requests r ON r.id = o.request_id
                  WHERE o.status <> 'cancelled' AND o.ordered_at BETWEEN :f3 AND :t3 AND $so
              ) z GROUP BY category HAVING SUM(paid) + SUM(engaged) > 0 ORDER BY SUM(engaged) DESC",
             ['f' => $from . ' 00:00:00', 't' => $to . ' 23:59:59', 'f2' => $from . ' 00:00:00', 't2' => $to . ' 23:59:59', 'f3' => $from . ' 00:00:00', 't3' => $to . ' 23:59:59'] + $po + $pp
@@ -207,9 +207,10 @@ final class ExecutiveDashboardRepository extends Repository
 
         return $this->db->fetchOne(
             "SELECT COUNT(*) AS count, COALESCE(SUM(x.unpaid), 0) AS amount, COALESCE(SUM(x.overdue), 0) AS overdue_count, COALESCE(SUM(IF(x.overdue, x.unpaid, 0)), 0) AS overdue_amount FROM (
-                SELECT i.amount - COALESCE((SELECT SUM(pr.amount) FROM payment_requests pr WHERE pr.invoice_id = i.id AND pr.status = 'paid'), 0) AS unpaid,
+                SELECT i.amount + COALESCE((SELECT SUM(nt.amount) FROM supplier_invoices nt WHERE nt.parent_id = i.id AND nt.status = 'recorded'), 0)
+                       - COALESCE((SELECT SUM(pr.amount) FROM payment_requests pr WHERE pr.invoice_id = i.id AND pr.status = 'paid'), 0) AS unpaid,
                        (i.due_date IS NOT NULL AND i.due_date < CURDATE()) AS overdue
-                  FROM supplier_invoices i WHERE i.status = 'recorded' AND $s
+                  FROM supplier_invoices i WHERE i.status = 'recorded' AND i.doc_type = 'invoice' AND $s
              ) x WHERE x.unpaid > 0.005",
             $p
         ) ?? ['count' => 0, 'amount' => 0, 'overdue_count' => 0, 'overdue_amount' => 0];

@@ -586,7 +586,37 @@
   $(document).on('click', '[data-export]', function () {
     var name = this.dataset.exportTable;
     if (!tables[name] || !definitions[name]) return;
-    exportTable(tables[name], definitions[name], $('table[data-table="' + name + '"]').data('source'), this.dataset.exportTitle, this.dataset.export, this);
+    var $table = $('table[data-table="' + name + '"]');
+    var context;
+    // État chiffré : mise en page avec ligne de total, période et filtres rappelés en tête.
+    if ($table.is('[data-export-statement]')) {
+      var filters = [];
+      $('form[data-filters-for="' + name + '"] [data-filter]').each(function () {
+        if (this.value) filters.push(fieldLabel(this) + ' : ' + (this.tagName === 'SELECT' ? clean(this.options[this.selectedIndex].textContent) : this.value));
+      });
+      context = { executive: true, cards: false, filters: filters.join(' · ') };
+    }
+    exportTable(tables[name], definitions[name], $table.data('source'), this.dataset.exportTitle, this.dataset.export, this, context);
+  });
+
+  // Tableau déjà dans la page (état de TVA, anomalies) : données {title, subtitle, headers, types, rows} en JSON.
+  $(document).on('click', '[data-static-export]', function () {
+    var button = this;
+    var src = readJson(button.getAttribute('data-export-source'));
+    var isMoney = function (c) { return src.types[c] === 'money'; };
+    var data = {
+      headers: src.headers,
+      body: src.rows.map(function (r) { return r.map(function (v, c) { return v === null ? '' : isMoney(c) ? Core.formatMoney(v, locale) : String(v); }); }),
+      cells: src.rows.map(function (r) { return r.map(function (v, c) { return isMoney(c) ? Tables.cellValue({ data: 'v', xl: { type: 'money' } }, { v: v }, locale) : null; }); }),
+      numeric: src.types.map(function (x) { return x === 'money'; }), types: src.types.map(function (x) { return x === 'money' ? x : null; }),
+      totals: src.headers.map(function () { return null; }), totalsText: src.headers.map(function () { return null; })
+    };
+    var meta = { executive: true, cards: false, subtitle: src.subtitle, filters: '', count: src.rows.length, countLabel: t('js.drill.rows'), totalLabel: t('js.drill.total'), confidential: t('js.drill.confidential') };
+    button.disabled = true;
+    var job = button.getAttribute('data-static-export') === 'excel'
+      ? loadExcelJs().then(function (ExcelJS) { return Exporter.exportExcel(ExcelJS, src.title, data, meta); })
+      : Promise.resolve(loadLogo()).then(function (svg) { meta.logo = svg; return loadPdfMake(); }).then(function (pdfMake) { Exporter.exportPdf(pdfMake, src.title, data, meta); });
+    Promise.resolve(job).catch(function () { alertError(); }).then(function () { button.disabled = false; });
   });
 
   /** Export Excel / PDF de toutes les lignes correspondant aux filtres et au tri courants d'une DataTable. */

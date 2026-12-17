@@ -48,7 +48,7 @@ $flagBadge = ['paid_not_received' => 'breakdown', 'invoiced_not_received' => 'br
                             <td><?= e($row['supplier']) ?></td>
                             <td class="num"><?= e(format_money($row['ordered'])) ?></td>
                             <td class="num"><?= e(format_money($row['received'])) ?></td>
-                            <td class="num"><?= e(format_money($row['invoiced'])) ?></td>
+                            <td class="num"><?= e(format_money($row['invoiced'])) ?><?php if ((float) $row['invoiced_total'] != (float) $row['invoiced']): ?><br><span class="muted small"><?= e(t('vat.total') . ' ' . format_money($row['invoiced_total'])) ?></span><?php endif; ?></td>
                             <td class="num"><?= e(format_money($row['paid'])) ?></td>
                             <td>
                                 <?php if ($row['matched']): ?>

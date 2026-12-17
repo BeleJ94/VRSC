@@ -50,6 +50,7 @@ $sections = [
         ['/finance', 'landmark', 'nav.finance', 'finance.view'],
         ['/finance/payments', 'banknote', 'nav.finance_payments', 'finance.view', 'count' => 'payments'],
         ['/finance/invoices', 'file-text', 'nav.finance_invoices', 'finance.view'],
+        ['/finance/vat', 'percent', 'nav.finance_vat', 'vat.view'],
         ['/finance/cash', 'wallet', 'nav.finance_cash', 'finance.view'],
     ]],
     'reports' => ['nav.section_reports', [

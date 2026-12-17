@@ -173,9 +173,15 @@ function format_number(mixed $value, int $decimals = 0): string
 /** Symbole de la devise de l'application (APP_CURRENCY, USD par défaut). */
 function currency_symbol(): string
 {
-    $code = strtoupper((string) \App\Core\Env::get('APP_CURRENCY', 'USD'));
+    $code = currency_code();
 
     return ['USD' => '$', 'EUR' => '€', 'CDF' => 'FC', 'ZAR' => 'R'][$code] ?? $code;
+}
+
+/** Code ISO de la devise de l'application (celle des montants consolidés). */
+function currency_code(): string
+{
+    return strtoupper((string) \App\Core\Env::get('APP_CURRENCY', 'USD'));
 }
 
 /** Montant formaté dans la devise de l'application. */

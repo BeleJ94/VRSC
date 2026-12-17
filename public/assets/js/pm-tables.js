@@ -412,6 +412,43 @@
         ]
       },
 
+      // TVA : journal des achats (une ligne par pièce) et consolidation
+      vat_journal: {
+        order: [[1, 'asc']],
+        columns: [
+          { data: 'invoice_number', title: t('js.vat.document'), html: function (r) {
+            return '<strong>' + esc(r.invoice_number) + '</strong>' + (r.doc_type === 'invoice' ? '' : '<br><span class="muted">' + esc(t('invoice_type.' + r.doc_type)) + '</span>');
+          }, text: function (r) { return r.invoice_number + (r.doc_type === 'invoice' ? '' : ' (' + t('invoice_type.' + r.doc_type) + ')'); } },
+          { data: 'invoice_date', title: t('js.date'), className: 'nowrap', text: function (r) { return date(r.invoice_date); } },
+          { data: 'supplier', title: t('fields.supplier_id'), html: function (r) { return esc(r.supplier) + '<br><span class="muted">' + esc(r.supplier_tax_id || t('js.vat.no_tax_id')) + '</span>'; },
+            text: function (r) { return r.supplier + ' – ' + (r.supplier_tax_id || t('js.vat.no_tax_id')); } },
+          { data: 'site', title: t('fields.site_id'), html: function (r) { return esc(r.site) + (r.project !== '—' ? '<br><span class="muted">' + esc(r.project) + '</span>' : ''); }, text: function (r) { return r.site + (r.project !== '—' ? ' – ' + r.project : ''); } },
+          { data: 'order_reference', title: t('js.vat.order'), html: function (r) { return esc(r.order_reference) + '<br><span class="muted">' + esc(r.request_reference) + '</span>'; }, text: function (r) { return r.order_reference + ' / ' + r.request_reference; } },
+          { data: 'taxable', title: t('js.vat.taxable'), className: 'dt-right', text: function (r) { return Number(r.taxable) ? Core.formatMoney(r.taxable, locale) : ''; } },
+          { data: 'exempt', title: t('js.vat.exempt'), className: 'dt-right', text: function (r) { return Number(r.exempt) ? Core.formatMoney(r.exempt, locale) : ''; } },
+          { data: 'out_of_scope', title: t('js.vat.out_of_scope'), className: 'dt-right', text: function (r) { return Number(r.out_of_scope) ? Core.formatMoney(r.out_of_scope, locale) : ''; } },
+          { data: 'unspecified', title: t('js.vat.unspecified'), className: 'dt-right', text: function (r) { return Number(r.unspecified) ? Core.formatMoney(r.unspecified, locale) : ''; } },
+          { data: 'deductible', title: t('js.vat.deductible'), className: 'dt-right', text: function (r) { return Number(r.deductible) ? Core.formatMoney(r.deductible, locale) : ''; } },
+          { data: 'non_deductible', title: t('js.vat.non_deductible'), className: 'dt-right', text: function (r) { return Number(r.non_deductible) ? Core.formatMoney(r.non_deductible, locale) : ''; } },
+          { data: 'total', title: t('js.vat.total'), className: 'dt-right', text: function (r) { return Core.formatMoney(r.total, locale); } }
+        ]
+      },
+      vat_summary: {
+        order: [[8, 'desc']],
+        columns: [
+          { data: 'label', title: t('js.vat.label'), html: function (r) { return '<strong>' + esc(r.label) + '</strong>' + (r.detail ? '<br><span class="muted">' + esc(r.detail) + '</span>' : ''); },
+            text: function (r) { return r.label + (r.detail ? ' – ' + r.detail : ''); } },
+          { data: 'documents', title: t('js.vat.documents'), className: 'dt-right' },
+          { data: 'taxable', title: t('js.vat.taxable'), className: 'dt-right', text: function (r) { return Number(r.taxable) ? Core.formatMoney(r.taxable, locale) : ''; } },
+          { data: 'exempt', title: t('js.vat.exempt'), className: 'dt-right', text: function (r) { return Number(r.exempt) ? Core.formatMoney(r.exempt, locale) : ''; } },
+          { data: 'out_of_scope', title: t('js.vat.out_of_scope'), className: 'dt-right', text: function (r) { return Number(r.out_of_scope) ? Core.formatMoney(r.out_of_scope, locale) : ''; } },
+          { data: 'unspecified', title: t('js.vat.unspecified'), className: 'dt-right', text: function (r) { return Number(r.unspecified) ? Core.formatMoney(r.unspecified, locale) : ''; } },
+          { data: 'deductible', title: t('js.vat.deductible'), className: 'dt-right', text: function (r) { return Number(r.deductible) ? Core.formatMoney(r.deductible, locale) : ''; } },
+          { data: 'non_deductible', title: t('js.vat.non_deductible'), className: 'dt-right', text: function (r) { return Number(r.non_deductible) ? Core.formatMoney(r.non_deductible, locale) : ''; } },
+          { data: 'total', title: t('js.vat.total'), className: 'dt-right', text: function (r) { return Core.formatMoney(r.total, locale); } }
+        ]
+      },
+
       // Fenêtres de détail des tableaux de bord (lien de ligne fourni par le serveur : {!link})
       drill_payments: {
         order: [[1, 'desc']],
@@ -614,6 +651,10 @@
       purchase_requests: { requested_at: { type: 'date' } },
       drill_payments: { date: { type: 'date' }, amount: { type: 'money', total: true } },
       drill_invoices: { date: { type: 'date' }, due_date: { type: 'date' }, amount: { type: 'money', total: true }, paid: { type: 'money', total: true }, unpaid: { type: 'money', total: true } },
+      vat_journal: { invoice_date: { type: 'date' }, taxable: { type: 'money', total: true }, exempt: { type: 'money', total: true }, out_of_scope: { type: 'money', total: true }, unspecified: { type: 'money', total: true },
+        deductible: { type: 'money', total: true }, non_deductible: { type: 'money', total: true }, total: { type: 'money', total: true } },
+      vat_summary: { documents: { type: 'int' }, taxable: { type: 'money', total: true }, exempt: { type: 'money', total: true }, out_of_scope: { type: 'money', total: true }, unspecified: { type: 'money', total: true },
+        deductible: { type: 'money', total: true }, non_deductible: { type: 'money', total: true }, total: { type: 'money', total: true } },
       drill_commitments: { date: { type: 'date' }, amount: { type: 'money', total: true } },
       drill_orders: { date: { type: 'date' }, due_date: { type: 'date' }, amount: { type: 'money', total: true } },
       drill_cost_lines: { date: { type: 'date' }, quantity: { type: 'qty' }, amount: { type: 'money', total: true } },

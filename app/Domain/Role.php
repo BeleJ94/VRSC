@@ -83,6 +83,9 @@ enum Role: string
         // Finance : factures, demandes de décaissement, paiement (caissier), caisse
         'finance.view' => ['admin', 'finance', 'cashier', 'logistics', 'director', 'buyer'],
         'finance.invoice' => ['admin', 'finance', 'buyer'],
+        // TVA : consultation, puis paramètres fiscaux, TVA collectée et arrêté du mois.
+        'vat.view' => ['admin', 'finance', 'director'],
+        'vat.manage' => ['admin', 'finance'],
         'finance.request' => ['admin', 'finance', 'buyer', 'logistics', 'requester', 'supervisor', 'manager'],
         'finance.pay' => ['admin', 'cashier'],
         'cash.manage' => ['admin', 'cashier', 'finance'],

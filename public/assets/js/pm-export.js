@@ -237,6 +237,7 @@
     (data.totals || []).forEach(function (v, i) {
       if (v !== null) cards.push({ label: data.headers[i], value: data.totalsText[i] });
     });
+    if (meta.cards === false) cards = []; // états où la ligne de total suffit
     var brand = meta.logo
       ? { svg: meta.logo, width: 120 }
       : { text: 'VRSC', bold: true, fontSize: 18, color: NAVY };
