@@ -110,7 +110,7 @@ $lastVerified = $health['last_verified'];
                                         <?= csrf_field() ?>
                                         <button type="submit" class="btn btn--sm"><i data-lucide="shield-check"></i><?= e(t('backups.verify')) ?></button>
                                     </form>
-                                    <a class="icon-btn" href="<?= e(url('/backups/' . $backup['id'] . '/download')) ?>" title="<?= e(t('backups.download')) ?>" aria-label="<?= e(t('backups.download')) ?>"><i data-lucide="download"></i></a>
+                                    <?php if ($currentUser->can('backups.download')): ?><a class="icon-btn" href="<?= e(url('/backups/' . $backup['id'] . '/download')) ?>" title="<?= e(t('backups.download')) ?>" aria-label="<?= e(t('backups.download')) ?>"><i data-lucide="download"></i></a><?php endif; ?>
                                 <?php endif; ?>
                             </td>
                         </tr>

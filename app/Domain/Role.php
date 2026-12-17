@@ -32,34 +32,41 @@ enum Role: string
     case Finance = 'finance';
     /** Direction générale : approuve les décaissements, vues consolidées. */
     case Director = 'director';
+    /** Direction des opérations : flotte, maintenance, stocks et EDB de tous ses sites, sans la finance. */
+    case Operations = 'operations';
+    /** Administrateur technique : paramétrage (comptes, sites, référentiels, tâches), aucun accès métier. */
+    case SysAdmin = 'sysadmin';
 
-    private const VRSC = ['requester', 'supervisor', 'logistics', 'storekeeper', 'buyer', 'cashier', 'finance', 'director'];
+    private const VRSC = ['requester', 'supervisor', 'logistics', 'storekeeper', 'buyer', 'cashier', 'finance', 'director', 'operations'];
 
     private const PERMISSIONS = [
         'meters.entry' => ['admin', 'manager', 'technician', 'encoder'],
         'readings.manage' => ['admin'],
         'dashboard.view' => ['admin', 'manager', 'technician', 'viewer', ...self::VRSC],
         'dashboard.executive' => ['admin', 'director', 'logistics', 'finance'],
+        'dashboard.operations' => ['admin', 'operations', 'logistics', 'director'],
         'dashboard.purchasing' => ['admin', 'buyer', 'logistics', 'director'],
         'dashboard.stores' => ['admin', 'storekeeper', 'logistics', 'manager'],
         // Référentiels communs, délégations et circuit d'approbation
-        'reference.view' => ['admin', 'manager', 'viewer', ...self::VRSC],
-        'reference.manage' => ['admin', 'logistics'],
+        'reference.view' => ['admin', 'sysadmin', 'manager', 'viewer', ...self::VRSC],
+        'reference.manage' => ['admin', 'sysadmin', 'logistics'],
         'delegations.manage' => ['admin', 'logistics'],
-        'backups.manage' => ['admin'],
+        'backups.manage' => ['admin', 'sysadmin'],
+        // L'archive contient toutes les données métier : l'administrateur technique la crée et la teste, sans l'emporter.
+        'backups.download' => ['admin'],
         'approvals.use' => ['admin', 'manager', 'technician', ...self::VRSC],
         'approvals.override' => ['admin', 'logistics'],
         'attachments.view' => ['admin', 'manager', 'technician', 'viewer', ...self::VRSC],
-        'equipment.view' => ['admin', 'manager', 'technician', 'viewer', 'supervisor', 'logistics', 'director'],
+        'equipment.view' => ['admin', 'manager', 'technician', 'viewer', 'supervisor', 'logistics', 'director', 'operations'],
         'equipment.manage' => ['admin', 'manager'],
         'equipment.status' => ['admin', 'manager', 'technician'],
         'equipment.reading' => ['admin', 'manager', 'technician'],
         'equipment.photo' => ['admin', 'manager', 'technician'],
-        'workorder.view' => ['admin', 'manager', 'technician', 'viewer'],
+        'workorder.view' => ['admin', 'manager', 'technician', 'viewer', 'operations'],
         'workorder.create' => ['admin', 'manager', 'technician'],
         'workorder.execute' => ['admin', 'manager', 'technician'],
         'workorder.manage' => ['admin', 'manager'],
-        'preventive.view' => ['admin', 'manager', 'technician', 'viewer'],
+        'preventive.view' => ['admin', 'manager', 'technician', 'viewer', 'operations'],
         'preventive.manage' => ['admin', 'manager'],
         'preventive.delete' => ['admin'],
         'parts.view' => ['admin', 'manager', 'technician', 'viewer', ...self::VRSC],
@@ -90,27 +97,41 @@ enum Role: string
         'finance.pay' => ['admin', 'cashier'],
         'cash.manage' => ['admin', 'cashier', 'finance'],
         // Carburant et coût mensuel par équipement
-        'fuel.view' => ['admin', 'manager', 'technician', 'viewer', 'logistics', 'storekeeper', 'finance', 'director', 'supervisor'],
+        'fuel.view' => ['admin', 'manager', 'technician', 'viewer', 'logistics', 'storekeeper', 'finance', 'director', 'supervisor', 'operations'],
         'fuel.record' => ['admin', 'manager', 'technician', 'storekeeper', 'encoder'],
-        'costs.view' => ['admin', 'manager', 'viewer', 'logistics', 'finance', 'director', 'supervisor'],
+        'costs.view' => ['admin', 'manager', 'viewer', 'logistics', 'finance', 'director', 'supervisor', 'operations'],
         'costs.charge' => ['admin', 'manager', 'finance'],
         'costs.close' => ['admin', 'finance', 'logistics'],
         'parts.manage' => ['admin', 'manager'],
         'field.use' => ['admin', 'manager', 'technician'],
-        'personnel.view' => ['admin', 'manager', 'technician', 'viewer'],
+        'personnel.view' => ['admin', 'manager', 'technician', 'viewer', 'operations'],
         'personnel.manage' => ['admin', 'manager'],
         'equipment.assign' => ['admin', 'manager'],
         'documents.manage' => ['admin', 'manager'],
-        'activity.view' => ['admin', 'manager'],
-        'reports.view' => ['admin', 'manager', 'viewer', 'director', 'logistics'],
-        'sites.manage' => ['admin'],
-        'users.manage' => ['admin'],
-        'settings.manage' => ['admin'],
+        // Le journal de l'administrateur technique se limite aux éléments techniques (voir ActivityLogRepository).
+        'activity.view' => ['admin', 'manager', 'sysadmin'],
+        'activity.business' => ['admin', 'manager'],
+        'reports.view' => ['admin', 'manager', 'viewer', 'director', 'logistics', 'operations'],
+        'sites.manage' => ['admin', 'sysadmin'],
+        'users.manage' => ['admin', 'sysadmin'],
+        'settings.manage' => ['admin', 'sysadmin'],
     ];
 
     public function can(string $permission): bool
     {
         return in_array($this->value, self::PERMISSIONS[$permission] ?? [], true);
+    }
+
+    /** Rôle d'administration : jamais délégué ni donné en fonction supplémentaire, et toujours pour tous les sites. */
+    public function isAdministrative(): bool
+    {
+        return $this === self::Admin || $this === self::SysAdmin;
+    }
+
+    /** @return list<self> rôles que l'on peut déléguer ou ajouter à un compte */
+    public static function assignable(): array
+    {
+        return array_values(array_filter(self::cases(), static fn (self $r): bool => !$r->isAdministrative()));
     }
 
     /** Page d'accueil après connexion. */
@@ -119,6 +140,7 @@ enum Role: string
         return match ($this) {
             self::Technician => '/terrain',
             self::Encoder => '/saisie',
+            self::SysAdmin => '/users',
             default => '/',
         };
     }

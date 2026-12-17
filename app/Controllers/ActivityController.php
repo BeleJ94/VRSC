@@ -15,7 +15,8 @@ use App\Repositories\SiteRepository;
  */
 final class ActivityController extends Controller
 {
-    public const ENTITY_TYPES = ['equipment', 'work_order', 'preventive_plan', 'part', 'personnel', 'team', 'site', 'user', 'brand', 'model', 'category', 'fuel_gauge', 'settings'];
+    public const ENTITY_TYPES = ['equipment', 'work_order', 'preventive_plan', 'part', 'personnel', 'team', 'site', 'user', 'brand', 'model', 'category', 'fuel_gauge', 'settings',
+        'supplier_invoice', 'payment_request', 'delegation', 'backup', 'access', 'export'];
 
     /** Actions journalisées (filtre « Action »). */
     public const ACTIONS = [
@@ -24,7 +25,7 @@ final class ActivityController extends Controller
         'reading', 'fluid_top_up', 'fluid_change', 'assign', 'unassign',
         'photo_add', 'photo_primary', 'photo_delete',
         'stock_in', 'stock_out', 'stock_adjust', 'stock_settings',
-        'login', 'login_failed', 'logout',
+        'login', 'login_failed', 'logout', 'access_denied', 'export',
     ];
 
     /** Fiche ouverte depuis une entrée du journal : type d'élément => [chemin, permission]. */

@@ -131,6 +131,7 @@ final class Auth
             (bool) $row['all_sites'],
             $this->identities->siteIds((int) $row['id']),
             $this->extraAssignments((int) $row['id']),
+            (bool) ($row['can_export'] ?? true),
         );
     }
 

@@ -50,7 +50,7 @@ $extraRoles = array_merge($extraRoles, array_fill(0, 3, ['role' => '', 'site_id'
                     <select name="extra_roles[<?= e($i) ?>][role]" class="input" aria-label="<?= e(t('fields.role')) ?>">
                         <option value="">—</option>
                         <?php foreach ($roleOptions as $value => $label): ?>
-                            <?php if ($value !== 'admin'): ?><option value="<?= e($value) ?>"<?= ($extra['role'] ?? '') === $value ? ' selected' : '' ?>><?= e($label) ?></option><?php endif; ?>
+                            <?php if (!\App\Domain\Role::from((string) $value)->isAdministrative()): ?><option value="<?= e($value) ?>"<?= ($extra['role'] ?? '') === $value ? ' selected' : '' ?>><?= e($label) ?></option><?php endif; ?>
                         <?php endforeach; ?>
                     </select>
                     <select name="extra_roles[<?= e($i) ?>][site_id]" class="input" aria-label="<?= e(t('fields.site_id')) ?>">
@@ -62,6 +62,11 @@ $extraRoles = array_merge($extraRoles, array_fill(0, 3, ['role' => '', 'site_id'
                 </div>
             <?php endforeach; ?>
             <?php if (field_error('extra_roles')): ?><span class="error"><?= e(field_error('extra_roles')) ?></span><?php endif; ?>
+        </div>
+        <div class="field">
+            <input type="hidden" name="can_export" value="0">
+            <label class="check"><input type="checkbox" name="can_export" value="1"<?= old('can_export', $item['can_export'] ?? false) ? ' checked' : '' ?>> <?= e(t('fields.can_export')) ?></label>
+            <span class="hint"><?= e(t('users.can_export_hint')) ?></span>
         </div>
         <div class="field">
             <input type="hidden" name="is_active" value="0">

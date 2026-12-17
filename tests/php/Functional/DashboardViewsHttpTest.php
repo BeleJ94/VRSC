@@ -66,7 +66,7 @@ final class DashboardViewsHttpTest extends DatabaseTestCase
         $logistics = $this->page('logistics', [], true);
         self::assertStringContainsString('Dépenses engagées', $logistics);
         self::assertStringContainsString('Comparaison des sites', $logistics);
-        self::assertSame(['executive', 'finance', 'purchasing', 'stores', 'maintenance'], self::tabs($logistics));
+        self::assertSame(['executive', 'operations', 'finance', 'purchasing', 'stores', 'maintenance'], self::tabs($logistics));
 
         // Finance et caissier : vue finance par défaut.
         self::assertStringContainsString('Trésorerie des caisses', $this->page('finance', [], true));
@@ -92,7 +92,7 @@ final class DashboardViewsHttpTest extends DatabaseTestCase
             self::assertStringContainsString($needle, $buyer, $needle);
         }
         self::assertSame(['finance', 'purchasing'], self::tabs($buyer));
-        self::assertSame(['executive', 'finance', 'purchasing', 'stores', 'maintenance'], self::tabs($this->page('logistics', [], true)));
+        self::assertSame(['executive', 'operations', 'finance', 'purchasing', 'stores', 'maintenance'], self::tabs($this->page('logistics', [], true)));
 
         // Profil sans vue dédiée (demandeur) : page servie, bandeau présent.
         self::assertStringContainsString('xdash-todo', $this->page('requester', [$this->site], false));

@@ -20,6 +20,7 @@ final class DashboardViewService
     /** Vue → permission requise. */
     public const VIEWS = [
         'executive' => 'dashboard.executive',
+        'operations' => 'dashboard.operations',
         'finance' => 'finance.view',
         'cash' => 'cash.manage',
         'purchasing' => 'dashboard.purchasing',
@@ -29,7 +30,7 @@ final class DashboardViewService
     ];
 
     /** Vues à période (indicateurs et tendances calculés sur la période choisie). */
-    public const PERIOD_VIEWS = ['executive', 'finance', 'cash', 'purchasing', 'stores', 'maintenance', 'requests'];
+    public const PERIOD_VIEWS = ['executive', 'operations', 'finance', 'cash', 'purchasing', 'stores', 'maintenance', 'requests'];
 
     /** Natures de coût de maintenance (hors carburant et charges diverses). */
     private const MAINTENANCE_KINDS = ['parts', 'lubricants', 'tyres_filters', 'labor', 'external'];
@@ -37,7 +38,7 @@ final class DashboardViewService
     /** Vue par défaut selon le rôle principal. */
     private const DEFAULT_VIEW = [
         'director' => 'executive', 'logistics' => 'executive', 'admin' => 'executive',
-        'finance' => 'finance', 'cashier' => 'cash', 'buyer' => 'purchasing', 'storekeeper' => 'stores',
+        'operations' => 'operations', 'finance' => 'finance', 'cashier' => 'cash', 'buyer' => 'purchasing', 'storekeeper' => 'stores',
         'requester' => 'requests', 'supervisor' => 'requests',
     ];
 
@@ -200,6 +201,27 @@ final class DashboardViewService
                 ['key' => 'out_of_service', 'count' => $outOfService, 'url' => '/equipment?status=out_of_service', 'level' => 'info', 'icon' => 'ban'],
                 ['key' => 'in_transit', 'count' => $this->exec->fleetInTransit($siteId), 'url' => '/fleet-transfers', 'level' => 'info', 'icon' => 'route'],
             ], static fn (array $a): bool => $a['count'] > 0)),
+        ];
+    }
+
+    /** Vue Opérations : flotte, maintenance, EDB et stocks, site par site, sans aucun montant de trésorerie. */
+    public function operations(array $period, ?int $siteId): array
+    {
+        $maintenance = $this->maintenance($period, $siteId);
+        $executive = $this->executive($period, $siteId);
+        $levels = $this->exec->stockLevels($siteId);
+        $activity = $this->exec->operationsBySite($siteId);
+
+        return [
+            'kpis' => array_intersect_key($maintenance['kpis'], ['availability' => 1, 'down' => 1, 'open' => 1, 'preventive' => 1]) + [
+                'edb_rate' => $executive['kpis']['edb_rate'],
+                'levels' => self::kpi((float) ((int) $levels['low'] + (int) $levels['out_of_stock']), null, 'down', [], ['low' => (int) $levels['low'], 'out' => (int) $levels['out_of_stock']]),
+            ],
+            'sites' => array_map(static fn (array $s): array => array_diff_key($s, ['paid' => 1, 'engaged' => 1]) + ($activity[$s['id']] ?? ['down' => 0, 'open_wo' => 0, 'overdue_wo' => 0, 'low_stock' => 0]), $executive['sites']),
+            'down_list' => $maintenance['down_list'],
+            'top_equipment' => $executive['top_equipment'],
+            // Les avances à justifier relèvent de la Finance.
+            'alerts' => array_values(array_filter($executive['alerts'], static fn (array $a): bool => $a['key'] !== 'advances')),
         ];
     }
 

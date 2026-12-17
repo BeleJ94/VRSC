@@ -59,7 +59,7 @@ final class UserRepository extends Repository
     {
         [$visSql, $params] = $this->visibility();
         $user = $this->db->fetchOne(
-            "SELECT u.id, u.email, u.first_name, u.last_name, u.role, u.locale, u.all_sites, u.is_active, u.last_login_at
+            "SELECT u.id, u.email, u.first_name, u.last_name, u.role, u.locale, u.all_sites, u.can_export, u.is_active, u.last_login_at
                FROM users u WHERE u.id = :id AND $visSql",
             ['id' => $id] + $params
         );
@@ -91,8 +91,8 @@ final class UserRepository extends Repository
     public function create(array $data, string $passwordHash): int
     {
         return $this->db->insert(
-            'INSERT INTO users (email, password_hash, first_name, last_name, role, locale, all_sites, is_active)
-             VALUES (:email, :hash, :first_name, :last_name, :role, :locale, :all_sites, :is_active)',
+            'INSERT INTO users (email, password_hash, first_name, last_name, role, locale, all_sites, can_export, is_active)
+             VALUES (:email, :hash, :first_name, :last_name, :role, :locale, :all_sites, :can_export, :is_active)',
             self::params($data) + ['hash' => $passwordHash]
         );
     }
@@ -101,7 +101,7 @@ final class UserRepository extends Repository
     {
         $this->db->execute(
             'UPDATE users SET email = :email, first_name = :first_name, last_name = :last_name, role = :role,
-                    locale = :locale, all_sites = :all_sites, is_active = :is_active
+                    locale = :locale, all_sites = :all_sites, can_export = :can_export, is_active = :is_active
               WHERE id = :id',
             self::params($data) + ['id' => $id]
         );
@@ -217,6 +217,7 @@ final class UserRepository extends Repository
             'role' => $data['role'],
             'locale' => $data['locale'] ?? 'fr',
             'all_sites' => !empty($data['all_sites']) ? 1 : 0,
+            'can_export' => !empty($data['can_export']) ? 1 : 0,
             'is_active' => !empty($data['is_active']) ? 1 : 0,
         ];
     }

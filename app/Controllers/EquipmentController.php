@@ -127,6 +127,10 @@ final class EquipmentController extends Controller
     /** Données de la fiche exécutive (PDF / Excel générés par le navigateur). */
     public function report(Request $request, array $params): Response
     {
+        if (!$this->user()->canExport) {
+            throw HttpException::forbidden();
+        }
+
         return $this->json($this->reports->build($this->id($params)));
     }
 

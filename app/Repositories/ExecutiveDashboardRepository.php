@@ -140,6 +140,27 @@ final class ExecutiveDashboardRepository extends Repository
         ), null, 'site_id');
     }
 
+    /** Activité opérationnelle par site : engins arrêtés, OT ouverts et en retard, articles sous le seuil. @return array<int, array<string, int>> */
+    public function operationsBySite(?int $siteId): array
+    {
+        [$s, $p] = $this->sites('s.id', $siteId, 'ob');
+        $out = [];
+        foreach ($this->db->fetchAll(
+            "SELECT s.id,
+                    (SELECT COUNT(*) FROM equipment e WHERE e.site_id = s.id AND e.is_archived = 0 AND e.status IN ('breakdown', 'maintenance', 'waiting_part', 'immobilized')) AS down,
+                    (SELECT COUNT(*) FROM work_orders w WHERE w.site_id = s.id AND w.status IN ('open', 'in_progress', 'waiting_part')) AS open_wo,
+                    (SELECT COUNT(*) FROM work_orders w WHERE w.site_id = s.id AND w.status IN ('open', 'in_progress', 'waiting_part') AND w.due_date < CURDATE()) AS overdue_wo,
+                    (SELECT COUNT(*) FROM part_stocks ps JOIN parts pt ON pt.id = ps.part_id AND pt.is_active = 1
+                      WHERE ps.site_id = s.id AND ps.min_quantity > 0 AND ps.quantity < ps.min_quantity) AS low_stock
+               FROM sites s WHERE $s",
+            $p
+        ) as $row) {
+            $out[(int) $row['id']] = array_map('intval', array_diff_key($row, ['id' => 1]));
+        }
+
+        return $out;
+    }
+
     /** États de besoins émis sur la période : total, exécutés, refusés / annulés, en cours. */
     public function edbExecution(string $from, string $to, ?int $siteId): array
     {

@@ -20,7 +20,7 @@
     var payload;
     try { payload = JSON.parse(source.textContent); } catch (e) { return; }
     button.disabled = true;
-    Promise.resolve(window.PM.loadLogo())
+    Promise.resolve(window.PM.declareExport(payload.title, 'pdf')).then(function () { return window.PM.loadLogo(); })
       .then(function (logo) {
         return window.PM.loadPdfMake().then(function (pdfMake) { window.PMExport.exportExecReport(pdfMake, payload, logo); });
       })

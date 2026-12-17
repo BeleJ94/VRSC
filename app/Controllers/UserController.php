@@ -39,7 +39,7 @@ final class UserController extends Controller
 
     public function create(Request $request): Response
     {
-        return $this->form(['role' => 'technician', 'locale' => 'fr', 'is_active' => 1, 'site_ids' => []], null);
+        return $this->form(['role' => 'technician', 'locale' => 'fr', 'is_active' => 1, 'can_export' => 0, 'site_ids' => []], null);
     }
 
     public function store(Request $request): Response
@@ -52,6 +52,9 @@ final class UserController extends Controller
     public function edit(Request $request, array $params): Response
     {
         $user = $this->users->find($this->id($params)) ?? throw HttpException::notFound();
+        if ($user['role'] === Role::Admin->value && $this->user()->role !== Role::Admin) {
+            throw HttpException::forbidden();
+        }
 
         return $this->form($user, (int) $user['id']);
     }
@@ -69,7 +72,7 @@ final class UserController extends Controller
             'title' => $id === null ? t('users.new') : t('users.edit'),
             'item' => $user,
             'id' => $id,
-            'roles' => Role::cases(),
+            'roles' => $this->user()->role === Role::Admin ? Role::cases() : array_values(array_filter(Role::cases(), static fn (Role $r): bool => $r !== Role::Admin)),
             'sites' => $this->sites->listActive(),
             'minPassword' => UserService::MIN_PASSWORD,
         ]);

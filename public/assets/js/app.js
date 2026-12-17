@@ -613,9 +613,10 @@
     };
     var meta = { executive: true, cards: false, subtitle: src.subtitle, filters: '', count: src.rows.length, countLabel: t('js.drill.rows'), totalLabel: t('js.drill.total'), confidential: t('js.drill.confidential') };
     button.disabled = true;
-    var job = button.getAttribute('data-static-export') === 'excel'
+    var kind = button.getAttribute('data-static-export');
+    var job = Promise.resolve(declareExport(src.title, kind)).then(function () { return kind === 'excel'
       ? loadExcelJs().then(function (ExcelJS) { return Exporter.exportExcel(ExcelJS, src.title, data, meta); })
-      : Promise.resolve(loadLogo()).then(function (svg) { meta.logo = svg; return loadPdfMake(); }).then(function (pdfMake) { Exporter.exportPdf(pdfMake, src.title, data, meta); });
+      : Promise.resolve(loadLogo()).then(function (svg) { meta.logo = svg; return loadPdfMake(); }).then(function (pdfMake) { Exporter.exportPdf(pdfMake, src.title, data, meta); }); });
     Promise.resolve(job).catch(function () { alertError(); }).then(function () { button.disabled = false; });
   });
 
@@ -661,8 +662,14 @@
     return loadScript(config.assets.exceljs).then(function () { return excelLogoReady; }).then(function () { return window.ExcelJS; });
   }
 
+  /** Export produit à partir de données déjà dans la page : droit vérifié et trace écrite par le serveur avant de générer. */
+  function declareExport(title, kind) {
+    return $.post(config.base + '/exports', { title: title, format: kind });
+  }
+  window.PM.declareExport = declareExport;
+
   function exportTable(table, def, source, title, kind, button, context) {
-    var params = $.extend(table.ajax.params(), { start: 0, length: -1, draw: 0 });
+    var params = $.extend(table.ajax.params(), { start: 0, length: -1, draw: 0, format: kind, export_title: title });
     button.disabled = true;
 
     $.getJSON(source, params)
@@ -894,9 +901,10 @@
     $(document).on('click', '[data-planning-export]', function () {
       var button = this;
       button.disabled = true;
-      var job = this.dataset.planningExport === 'excel'
+      var kind = this.dataset.planningExport;
+      var job = Promise.resolve(declareExport(document.title, kind)).then(function () { return kind === 'excel'
         ? loadExcelJs().then(function (ExcelJS) { return Exporter.exportPlanningExcel(ExcelJS, planning); })
-        : loadPdfMake().then(function (pdfMake) { Exporter.exportPlanningPdf(pdfMake, planning); });
+        : loadPdfMake().then(function (pdfMake) { Exporter.exportPlanningPdf(pdfMake, planning); }); });
       Promise.resolve(job).catch(function () { alertError(); }).then(function () { button.disabled = false; });
     });
   }
@@ -922,9 +930,10 @@
         }
       });
       button.disabled = true;
-      var job = button.dataset.reportExport === 'excel'
+      var kind = button.dataset.reportExport;
+      var job = Promise.resolve(declareExport(document.title, kind)).then(function () { return kind === 'excel'
         ? loadExcelJs().then(function (ExcelJS) { return Exporter.exportReportExcel(ExcelJS, report, images, locale); })
-        : loadPdfMake().then(function (pdfMake) { Exporter.exportReportPdf(pdfMake, report, images, locale); });
+        : loadPdfMake().then(function (pdfMake) { Exporter.exportReportPdf(pdfMake, report, images, locale); }); });
       Promise.resolve(job).catch(function () { alertError(); }).then(function () { button.disabled = false; });
     });
   }
@@ -1153,7 +1162,7 @@
     var kind = button.getAttribute('data-eq-report');
     button.disabled = true;
     Swal.fire({ title: t('js.eq_report.preparing'), allowOutsideClick: false, showConfirmButton: false, customClass: { popup: 'confirm-popup' }, didOpen: function () { Swal.showLoading(); } });
-    $.getJSON(button.getAttribute('data-url'))
+    declareExport($('.eq-hero h1').text().trim() || document.title, kind).then(function () { return $.getJSON(button.getAttribute('data-url')); })
       .then(function (payload) {
         if (kind === 'excel') {
           return loadExcelJs().then(function (ExcelJS) { return Exporter.exportEquipmentReportExcel(ExcelJS, payload); });

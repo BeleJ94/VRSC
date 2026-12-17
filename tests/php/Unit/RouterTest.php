@@ -55,8 +55,8 @@ final class RouterTest extends TestCase
             if (isset($route['options']['permission'])) {
                 self::assertContains($route['options']['permission'], Role::permissions(), $route['pattern']);
             } else {
-                // Seules les routes de connexion/langue/déconnexion se passent de permission.
-                self::assertContains($route['pattern'], ['/login', '/logout', '/locale'], $route['pattern']);
+                // Seules les routes de connexion/langue/déconnexion se passent de permission ; /exports contrôle le droit d'export du compte.
+                self::assertContains($route['pattern'], ['/login', '/logout', '/locale', '/exports'], $route['pattern']);
             }
             self::assertTrue(method_exists($route['handler'][0], $route['handler'][1]), implode('::', $route['handler']));
         }

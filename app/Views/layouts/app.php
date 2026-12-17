@@ -21,7 +21,7 @@ $sections = [
     'purchasing' => ['nav.section_purchasing', [
         ['/edb', 'file-pen-line', 'nav.edb', 'edb.view', 'count' => 'edb'],
         ['/purchases', 'receipt-text', 'nav.purchases', 'edb.view'],
-        ['/references/suppliers', 'handshake', 'nav.suppliers', 'reference.view'],
+        ['/references/suppliers', 'handshake', 'nav.suppliers', 'edb.view'],
     ]],
     'stores' => ['nav.section_stores', [
         ['/stock', 'warehouse', 'nav.stock', 'stock.view'],
@@ -71,6 +71,7 @@ $orders = [
     'buyer' => ['work', 'purchasing', 'stores', 'finance', 'reports', 'fleet', 'maintenance'],
     'cashier' => ['work', 'finance', 'purchasing', 'reports', 'stores', 'fleet', 'maintenance'],
     'finance' => ['work', 'finance', 'reports', 'purchasing', 'stores', 'fleet', 'maintenance'],
+    'operations' => ['work', 'fleet', 'maintenance', 'stores', 'purchasing', 'reports', 'finance'],
     'director' => ['work', 'reports', 'finance', 'purchasing', 'fleet', 'stores', 'maintenance'],
 ];
 $order = $orders[$currentUser->role->value] ?? ['work', 'purchasing', 'stores', 'fleet', 'maintenance', 'finance', 'reports'];
@@ -167,7 +168,7 @@ foreach ($bar as $b) {
 <head>
     <?= $view->partial('partials/head', ['title' => $title ?? null]) ?>
 </head>
-<body<?= $currentUser->role->value === 'technician' && $currentPath === '/' ? ' data-field-home="' . e(url('/terrain')) . '"' : '' ?>>
+<body<?= $currentUser->role->value === 'technician' && $currentPath === '/' ? ' data-field-home="' . e(url('/terrain')) . '"' : '' ?><?= $currentUser->canExport ? '' : ' data-no-export' ?>>
 <a class="skip-link" href="#main"><?= e(t('nav.skip')) ?></a>
 <div class="layout layout--top">
     <header class="appbar">
@@ -178,7 +179,7 @@ foreach ($bar as $b) {
                 <span class="appbar__product">ETHAN VRSC</span>
             </a>
 
-            <?php if (count($navSites ?? []) > 1): ?>
+            <?php if (count($navSites ?? []) > 1 && $currentUser->can('dashboard.view')): ?>
             <form method="post" action="<?= e(url('/context/site')) ?>" class="site-switch appbar__site">
                 <?= csrf_field() ?>
                 <input type="hidden" name="back" value="<?= e($currentPath) ?>">

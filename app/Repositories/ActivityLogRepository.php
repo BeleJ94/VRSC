@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace App\Repositories;
 
+use App\Core\Database;
 use App\Core\DataTableRequest;
+use App\Security\Auth;
+use App\Security\SiteScope;
 
 final class ActivityLogRepository extends Repository
 {
@@ -14,6 +17,14 @@ final class ActivityLogRepository extends Repository
         'entity_type' => 'l.entity_type',
         'action' => 'l.action',
     ];
+
+    /** Éléments techniques : seuls visibles pour qui n'a pas activity.business. Les référentiels (ref_…) s'y ajoutent. */
+    private const TECHNICAL = ['user', 'site', 'settings', 'delegation', 'backup', 'access', 'export'];
+
+    public function __construct(Database $db, SiteScope $scope, private readonly Auth $auth)
+    {
+        parent::__construct($db, $scope);
+    }
 
     /** Valeur du filtre utilisateur désignant les entrées sans compte (tâche planifiée, échec de connexion). */
     public const NO_USER = 0;
@@ -46,7 +57,13 @@ final class ActivityLogRepository extends Repository
     {
         [$scopeSql, $params] = $this->scope->clause('l.site_id');
 
-        return [$this->scope->isAll() ? '1=1' : $scopeSql, $params];
+        $sql = $this->scope->isAll() ? '1=1' : $scopeSql;
+        $user = $this->auth->user();
+        if ($user !== null && $user->can('activity.view') && !$user->can('activity.business')) {
+            $sql .= " AND (l.entity_type IN ('" . implode("', '", self::TECHNICAL) . "') OR l.entity_type LIKE 'ref\\_%')";
+        }
+
+        return [$sql, $params];
     }
 
     /**
@@ -147,6 +164,15 @@ final class ActivityLogRepository extends Repository
               WHERE EXISTS (SELECT 1 FROM activity_log l WHERE l.user_id = u.id AND $visSql)
               ORDER BY u.last_name, u.first_name",
             $params
+        );
+    }
+
+    /** Même refus déjà noté pour ce compte dans les dernières minutes ? (une page rechargée ne remplit pas le journal) */
+    public function recentlyDenied(?int $userId, string $summary, int $minutes = 10): bool
+    {
+        return (bool) $this->db->fetchValue(
+            "SELECT 1 FROM activity_log WHERE action = 'access_denied' AND user_id <=> :u AND summary = :s AND created_at > NOW() - INTERVAL " . max(1, $minutes) . ' MINUTE LIMIT 1',
+            ['u' => $userId, 's' => $summary]
         );
     }
 

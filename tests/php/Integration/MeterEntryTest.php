@@ -57,7 +57,8 @@ final class MeterEntryTest extends DatabaseTestCase
         self::assertStringNotContainsString('MET-01', $page->body, 'Engins de ses sites uniquement');
         self::assertStringNotContainsString('id="appnav"', $page->body, 'Pas de menu');
 
-        foreach (['/', '/equipment', '/meters', '/work-orders', '/settings/mail'] as $path) {
+        self::assertStringEndsWith('/saisie', $this->http($this->session, 'GET', '/')->headers['Location'], 'L\'accueil ramène à la saisie');
+        foreach (['/equipment', '/meters', '/work-orders', '/settings/mail'] as $path) {
             self::assertSame(403, $this->http($this->session, 'GET', $path)->status, $path);
         }
         self::assertSame(403, $this->http($this->session, 'POST', "/equipment/{$this->equipment}/readings", self::CSRF + ['hour_meter' => '1001'], self::AJAX)->status);

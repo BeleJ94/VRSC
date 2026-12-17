@@ -31,7 +31,7 @@ final class DelegationController extends Controller
             'delegations' => $this->delegations->all(),
             'users' => $this->users->listActive(),
             'sites' => $this->sites->listActive(),
-            'roles' => array_values(array_filter(Role::cases(), static fn (Role $r): bool => $r !== Role::Admin)),
+            'roles' => Role::assignable(),
             'allSites' => $this->delegations->scope()->isAll(),
         ]);
     }

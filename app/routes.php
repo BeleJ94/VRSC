@@ -45,6 +45,7 @@ return static function (Router $r): void {
     $r->get('/login', [AuthController::class, 'showLogin'], ['auth' => false]);
     $r->post('/login', [AuthController::class, 'login'], ['auth' => false]);
     $r->post('/logout', [AuthController::class, 'logout']);
+    $r->post('/exports', [\App\Controllers\ExportController::class, 'store']);
     $r->post('/locale', [AuthController::class, 'switchLocale'], ['auth' => false]);
     $r->post('/context/site', [AuthController::class, 'switchSite'], ['permission' => 'dashboard.view']);
 
@@ -326,7 +327,7 @@ return static function (Router $r): void {
     $r->get('/backups', [\App\Controllers\BackupController::class, 'index'], ['permission' => 'backups.manage']);
     $r->post('/backups', [\App\Controllers\BackupController::class, 'store'], ['permission' => 'backups.manage']);
     $r->post('/backups/{id}/verify', [\App\Controllers\BackupController::class, 'verify'], ['permission' => 'backups.manage']);
-    $r->get('/backups/{id}/download', [\App\Controllers\BackupController::class, 'download'], ['permission' => 'backups.manage']);
+    $r->get('/backups/{id}/download', [\App\Controllers\BackupController::class, 'download'], ['permission' => 'backups.download']);
 
     // Pièces jointes (contrôle du périmètre dans le service)
     $r->get('/attachments/{id}', [AttachmentController::class, 'show'], ['permission' => 'attachments.view']);

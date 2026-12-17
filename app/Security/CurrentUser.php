@@ -30,9 +30,10 @@ final class CurrentUser
         public readonly bool $allSites,
         public readonly array $siteIds,
         array $extraAssignments = [],
+        public readonly bool $canExport = true,
     ) {
         $assignments = [];
-        if ($role === Role::Admin || $allSites) {
+        if ($role->isAdministrative() || $allSites) {
             $assignments[] = ['role' => $role, 'site_id' => null, 'delegated_from' => null];
         } else {
             foreach ($siteIds as $siteId) {

@@ -199,6 +199,8 @@ $u = [
     'director' => $user('Albert', 'Ngoy', 'director', [], true),
     'buyer' => $user('Josué', 'Ilunga', 'buyer', [], true),
     'viewer' => $user('Esther', 'Mbuyi', 'viewer', [], true),
+    'operations' => $user('Didace', 'Mutamba', 'operations', [], true),
+    'sysadmin' => $user('Nathan', 'Kabongo', 'sysadmin', [], true),
 ];
 $names = [
     'KOL' => [['Didier', 'Kabeya'], ['Jean', 'Kasongo'], ['Henri', 'Mwamba'], ['Ruth', 'Tshibangu'], ['Moïse', 'Kapend'], ['Grâce', 'Nawej'], ['Paul', 'Banza']],

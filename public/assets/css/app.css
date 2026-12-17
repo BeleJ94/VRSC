@@ -2167,3 +2167,10 @@ table.dataTable tbody tr.is-selected > td { background: var(--accent-soft); }
 .invoice-check { margin: var(--space-2) 0 0; font-size: .875rem; font-weight: 600; }
 .invoice-check--ok { color: #067647; }
 .invoice-check--bad { color: #B42318; }
+
+/* Compte sans droit d'export : boutons masqués (le serveur refuse de toute façon). */
+[data-no-export] :is([data-export], [data-static-export], [data-eq-report], [data-report-export], [data-planning-export], [data-exec-report], [data-drill-export]) { display: none !important; }
+.appbar__tools { margin-left: auto; }
+.xgrid__tall .xlist li { flex-wrap: wrap; }
+.xgrid__tall .xlist__main { min-width: 0; }
+.appbar__search ~ .appbar__tools { margin-left: 0; }

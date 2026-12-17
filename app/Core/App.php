@@ -69,6 +69,7 @@ final class App
         } catch (ValidationException $e) {
             $response = $this->validationResponse($request, $e);
         } catch (HttpException $e) {
+            $this->logDenied($request, $e->status);
             $response = $this->errorResponse($request, $e->status, $e->getMessage());
         } catch (Throwable $e) {
             $this->report($e);
@@ -99,6 +100,9 @@ final class App
                 : Response::redirect(url('/login'));
         }
         $permission = $route['options']['permission'] ?? null;
+        if ($request->path === '/' && $user !== null && !$user->can('dashboard.view') && !$request->wantsJson()) {
+            return Response::redirect(url($user->role->homePath())); // compte sans tableau de bord : sa propre page d'accueil
+        }
         if ($permission !== null && !$user?->can($permission)) {
             throw HttpException::forbidden();
         }
@@ -121,10 +125,42 @@ final class App
         $view->share('flashSuccess', $session->pullFlash('success'));
         $view->share('flashError', $session->pullFlash('error'));
 
+        // Export d'un tableau : toutes les lignes demandées d'un coup. Droit accordé compte par compte, et journalisé.
+        $export = $request->method === 'GET' && (string) ($request->query['length'] ?? '') === '-1';
+        if ($export && !$user?->canExport) {
+            throw HttpException::forbidden();
+        }
         [$class, $method] = $route['handler'];
         $controller = $this->container->get($class);
+        $response = $controller->$method($request, $route['params']);
+        if ($export) {
+            $this->container->get(\App\Services\ExportLogger::class)->table($request, $response);
+        }
 
-        return $controller->$method($request, $route['params']);
+        return $response;
+    }
+
+    /**
+     * Accès refusé à un compte connecté : droit manquant (403), ou élément introuvable dans son périmètre (404 sur un
+     * identifiant, ce que voit un agent du site A qui ouvre une adresse du site B).
+     */
+    private function logDenied(Request $request, int $status): void
+    {
+        if ($status !== 403 && !($status === 404 && preg_match('#/\d+(/|$)#', $request->path) === 1)) {
+            return;
+        }
+        try {
+            $user = $this->container->get(Auth::class)->user();
+            if ($user === null) {
+                return;
+            }
+            $summary = mb_substr($status . ' ' . $request->method . ' ' . $request->path, 0, 255);
+            if (!$this->container->get(\App\Repositories\ActivityLogRepository::class)->recentlyDenied($user->id, $summary)) {
+                $this->container->get(\App\Services\ActivityLogger::class)->log('access_denied', 'access', null, null, null, ['status' => $status, 'role' => $user->role->value], $summary);
+            }
+        } catch (Throwable $e) {
+            $this->report($e); // le journal ne doit jamais empêcher de répondre
+        }
     }
 
     private function validationResponse(Request $request, ValidationException $e): Response

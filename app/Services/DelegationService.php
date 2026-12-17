@@ -32,7 +32,7 @@ final class DelegationService
         $data = Validator::validate($input, [
             'from_user_id' => 'required|int',
             'to_user_id' => 'required|int',
-            'role' => 'required|in:' . implode(',', array_diff(Role::values(), [Role::Admin->value])),
+            'role' => 'required|in:' . implode(',', array_map(static fn (Role $r): string => $r->value, Role::assignable())),
             'site_id' => 'int',
             'starts_on' => 'required|date',
             'ends_on' => 'required|date',
