@@ -185,6 +185,8 @@ return static function (Router $r): void {
     $r->get('/edb/create', [PurchaseController::class, 'create'], ['permission' => 'edb.create']);
     $r->post('/edb', [PurchaseController::class, 'store'], ['permission' => 'edb.create']);
     $r->get('/edb/{id}', [PurchaseController::class, 'show'], ['permission' => 'edb.view']);
+    $r->get('/edb/{id}/edit', [PurchaseController::class, 'edit'], ['permission' => 'edb.create']);
+    $r->post('/edb/{id}/resubmit', [PurchaseController::class, 'resubmit'], ['permission' => 'edb.create']);
     $r->post('/edb/{id}/cancel', [PurchaseController::class, 'cancel'], ['permission' => 'edb.create']);
     $r->post('/edb/{id}/issue', [PurchaseController::class, 'issue'], ['permission' => 'stock.move']);
     $r->post('/edb/{id}/transfer', [PurchaseController::class, 'transfer'], ['permission' => 'stock.transfer']);

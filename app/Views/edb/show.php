@@ -3,12 +3,12 @@
  * Fiche d'un EDB : besoin, avancement ligne par ligne (stock local, autres magasins, commandes), approbation,
  * devis comparés, commandes et preuves d'exécution.
  * @var array $edb  @var array $lines  @var array $stores  @var array $fulfilments  @var array $quotes  @var array $orders
- * @var array|null $approval  @var array $suppliers  @var bool $canIssue  @var bool $canTransfer  @var bool $canBuy  @var bool $canCancel
+ * @var array|null $approval  @var array $suppliers  @var bool $canIssue  @var bool $canTransfer  @var bool $canBuy  @var bool $canCancel  @var bool $canCorrect
  */
 $totalRequested = array_sum(array_map(static fn (array $l) => (float) $l['qty_requested'], $lines));
 $totalSatisfied = array_sum(array_map(static fn (array $l) => (float) $l['qty_satisfied'], $lines));
 $display = $edb['status'] === 'approved' && $totalSatisfied > 0 ? 'partial' : $edb['status'];
-$badge = ['pending' => 'waiting_part', 'approved' => 'maintenance', 'partial' => 'high', 'executed' => 'available', 'cancelled' => 'neutral'];
+$badge = ['returned' => 'high', 'pending' => 'waiting_part', 'approved' => 'maintenance', 'partial' => 'high', 'executed' => 'available', 'cancelled' => 'neutral'];
 $orderBadge = ['issued' => 'maintenance', 'partially_received' => 'high', 'received' => 'available', 'cancelled' => 'neutral'];
 $received = array_sum(array_map(static fn (array $l) => (float) $l['value_satisfied'], $lines));
 $engaged = array_sum(array_map(static fn (array $o) => $o['status'] !== 'cancelled' ? (float) $o['total_amount'] : 0.0, $orders));
@@ -62,8 +62,18 @@ $kindLabel = ['stock' => 'edb.kind_stock', 'transfer' => 'edb.kind_transfer', 'p
     </div>
     <?php if ($edb['status'] === 'cancelled'): ?>
         <p><span class="badge badge--neutral"><?= e(t($edb['is_rejected'] ? 'edb.rejected' : 'edb_status.cancelled')) ?></span> <?= e($edb['cancel_reason']) ?> · <?= e(format_date($edb['cancelled_at'], true)) ?></p>
+    <?php elseif ($edb['status'] === 'returned'): ?>
+        <div class="alert alert--warning">
+            <strong><?= e(t('edb.returned_title')) ?></strong> <?= e($edb['return_reason']) ?> · <?= e(format_date($edb['returned_at'], true)) ?>
+            <?php if ($canCorrect): ?>
+                <br><a class="btn btn--primary btn--sm" href="<?= e(url('/edb/' . $edb['id'] . '/edit')) ?>"><i data-lucide="pencil"></i><?= e(t('edb.correct')) ?></a>
+            <?php else: ?>
+                <br><span class="muted small"><?= e(t('edb.returned_note')) ?></span>
+            <?php endif; ?>
+        </div>
     <?php elseif ($edb['status'] === 'pending'): ?>
         <p class="muted"><?= e(t('edb.pending_note')) ?></p>
+        <?php if ((int) $edb['return_count'] > 0): ?><p class="muted small"><?= e(t('edb.resubmitted', ['count' => (int) $edb['return_count']])) ?></p><?php endif; ?>
     <?php endif; ?>
 </section>
 

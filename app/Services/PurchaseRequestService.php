@@ -75,15 +75,7 @@ final class PurchaseRequestService
             $data['equipment_id'] = (int) $wo['equipment_id'];
         }
         $lines = $this->lines($data['lines']);
-        // Estimation : somme des lignes chiffrées ; inconnue si une ligne n'est pas chiffrée (jamais zéro par défaut).
-        $estimate = 0.0;
-        foreach ($lines as $line) {
-            if ($line['est_unit_cost'] === null) {
-                $estimate = null;
-                break;
-            }
-            $estimate += $line['quantity'] * $line['est_unit_cost'];
-        }
+        $estimate = self::estimate($lines);
 
         return $this->db->transaction(function () use ($data, $lines, $estimate, $user): int {
             $reference = $this->numbering->next('EDB');
@@ -114,6 +106,17 @@ final class PurchaseRequestService
         if ($status === 'approved') {
             $this->purchases->setStatus($id, 'approved', ['approved_at' => $now]);
             $new = 'approved';
+        } elseif ($status === 'returned') {
+            $reason = (string) $this->db->fetchValue(
+                "SELECT a.comment FROM approval_actions a JOIN approval_requests ar ON ar.id = a.request_id
+                  WHERE ar.entity_type = :t AND ar.entity_id = :e AND a.decision = 'returned' ORDER BY a.id DESC LIMIT 1",
+                ['t' => self::ENTITY, 'e' => $id]
+            );
+            $this->db->execute(
+                "UPDATE purchase_requests SET status = 'returned', return_reason = :r, returned_at = :d, return_count = return_count + 1 WHERE id = :id",
+                ['r' => mb_substr($reason, 0, 500), 'd' => $now, 'id' => $id]
+            );
+            $new = 'returned';
         } elseif ($status === 'rejected' || $status === 'cancelled') {
             $reason = null;
             if ($status === 'rejected') {
@@ -132,6 +135,74 @@ final class PurchaseRequestService
         $this->logger->log('transition', self::ENTITY, $id, (int) $request['site_id'], ['status' => 'pending'], ['status' => $new], $request['reference']);
     }
 
+    /**
+     * Correction d'un EDB renvoyé par l'approbateur, puis nouvelle soumission : objet, motif, imputation et lignes
+     * sont remplacés (rien n'a pu être servi ni commandé avant approbation) et un nouveau circuit d'approbation démarre.
+     * Le site et l'OT de rattachement ne changent pas.
+     */
+    public function resubmit(int $id, array $input): void
+    {
+        $data = Validator::validate($input, [
+            'department_id' => 'int',
+            'project_id' => 'int',
+            'cost_center_id' => 'int',
+            'equipment_id' => 'int',
+            'category' => 'required|in:' . implode(',', PurchaseRepository::CATEGORIES),
+            'urgency' => 'required|in:' . implode(',', PurchaseRepository::URGENCIES),
+            'subject' => 'required|string|max:150',
+            'reason' => 'required|string|max:500',
+            'lines' => 'required|array',
+        ]);
+        $user = $this->auth->user() ?? throw new HttpException(401, 'errors.unauthenticated');
+        $lines = $this->lines($data['lines']);
+        unset($data['lines']);
+        $estimate = self::estimate($lines);
+
+        $this->db->transaction(function () use ($id, $data, $lines, $estimate, $user): void {
+            $request = $this->purchases->find($id, true) ?? throw HttpException::notFound();
+            if ((int) ($request['requested_by'] ?? 0) !== $user->id) {
+                throw HttpException::forbidden();
+            }
+            if ($request['status'] !== 'returned') {
+                throw Validator::fail('status', 'edb_not_returned');
+            }
+            $siteId = (int) $request['site_id'];
+            if ($request['work_order_id'] !== null) {
+                $data['equipment_id'] = (int) $this->db->fetchValue('SELECT equipment_id FROM work_orders WHERE id = :id', ['id' => $request['work_order_id']]);
+            }
+            foreach (['department_id' => ['departments', false], 'cost_center_id' => ['cost_centers', false], 'project_id' => ['projects', true], 'equipment_id' => ['equipment', true]] as $field => [$table, $siteScoped]) {
+                if ($data[$field] !== null && !$this->db->fetchValue(
+                    "SELECT 1 FROM $table WHERE id = :id" . ($siteScoped ? ' AND site_id = :s' : ''),
+                    ['id' => $data[$field]] + ($siteScoped ? ['s' => $siteId] : [])
+                )) {
+                    throw Validator::fail($field, 'exists');
+                }
+            }
+            $this->purchases->replace($id, $data + ['estimated_amount' => $estimate !== null ? round($estimate, 2) : null], $lines);
+            $this->logger->log('edb_resubmit', self::ENTITY, $id, $siteId,
+                ['status' => 'returned', 'subject' => $request['subject'], 'estimated_amount' => $request['estimated_amount']],
+                ['status' => 'pending', 'subject' => $data['subject'], 'estimated_amount' => $estimate, 'lines' => count($lines)], $request['reference']);
+            $approval = $this->approvals->start('purchase_request', self::ENTITY, $id, $siteId, $estimate, (string) $request['reference']);
+            if ($approval['status'] === 'approved') {
+                $this->onApproval($id, 'approved');
+            }
+        });
+    }
+
+    /** Estimation : somme des lignes chiffrées ; inconnue si une ligne n'est pas chiffrée (jamais zéro par défaut). */
+    private static function estimate(array $lines): ?float
+    {
+        $estimate = 0.0;
+        foreach ($lines as $line) {
+            if ($line['est_unit_cost'] === null) {
+                return null;
+            }
+            $estimate += $line['quantity'] * $line['est_unit_cost'];
+        }
+
+        return $estimate;
+    }
+
     /** Annulation motivée : avant approbation, ou après tant qu'aucune commande ou transfert n'est en cours. */
     public function cancel(int $id, string $reason): void
     {
@@ -146,7 +217,7 @@ final class PurchaseRequestService
             if (!$own && !$user->canAt('approvals.override', (int) $request['site_id'])) {
                 throw HttpException::forbidden();
             }
-            if (!in_array($request['status'], ['pending', 'approved'], true)) {
+            if (!in_array($request['status'], ['pending', 'returned', 'approved'], true)) {
                 throw Validator::fail('status', 'edb_closed');
             }
             foreach ($this->purchases->lines($id) as $line) {

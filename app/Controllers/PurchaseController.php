@@ -78,12 +78,36 @@ final class PurchaseController extends Controller
 
     public function create(Request $request): Response
     {
+        return $this->render('edb/form', ['title' => t('edb.new')] + $this->formData($request));
+    }
+
+    /** Correction d'un EDB renvoyé : réservée au demandeur. */
+    public function edit(Request $request, array $params): Response
+    {
+        $edb = $this->purchases->find($this->id($params)) ?? throw HttpException::notFound();
+        if ($edb['status'] !== 'returned' || (int) ($edb['requested_by'] ?? 0) !== $this->user()->id) {
+            throw HttpException::forbidden();
+        }
+
+        return $this->render('edb/form', ['title' => t('edb.correct') . ' – ' . $edb['reference'], 'edb' => $edb, 'edbLines' => $this->purchases->lines((int) $edb['id'])]
+            + $this->formData($request));
+    }
+
+    public function resubmit(Request $request, array $params): Response
+    {
+        $id = $this->id($params);
+        $this->requests->resubmit($id, $request->body);
+
+        return $this->redirect("/edb/$id", t('flash.edb_resubmitted'));
+    }
+
+    private function formData(Request $request): array
+    {
         $user = $this->user();
         $sites = array_values(array_filter($this->sites->listActive(), static fn (array $s): bool => $user->canAt('edb.create', (int) $s['id'])));
         $beneficiaries = $this->parts->beneficiaries();
 
-        return $this->render('edb/form', [
-            'title' => t('edb.new'),
+        return [
             'sites' => $sites,
             'departments' => $this->references->options('departments'),
             'costCenters' => $this->references->options('cost-centers'),
@@ -97,7 +121,7 @@ final class PurchaseController extends Controller
             ), static fn (array $w): bool => $user->canAt('edb.create', (int) $w['site_id']))),
             'workOrderId' => $request->int('work_order_id'),
             'siteId' => $this->siteFilter($request) ?? (count($sites) === 1 ? (int) $sites[0]['id'] : null),
-        ]);
+        ];
     }
 
     public function store(Request $request): Response
@@ -135,7 +159,8 @@ final class PurchaseController extends Controller
             'canIssue' => $approved && $user->canAt('stock.move', $siteId),
             'canTransfer' => $approved && $user->canAt('stock.transfer', $siteId),
             'canBuy' => $approved && $user->canAt('purchase.manage', $siteId),
-            'canCancel' => in_array($edb['status'], ['pending', 'approved'], true)
+            'canCorrect' => $edb['status'] === 'returned' && (int) ($edb['requested_by'] ?? 0) === $user->id,
+            'canCancel' => in_array($edb['status'], ['pending', 'returned', 'approved'], true)
                 && ((int) ($edb['requested_by'] ?? 0) === $user->id || $user->canAt('approvals.override', $siteId)),
         ]);
     }

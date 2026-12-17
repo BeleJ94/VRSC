@@ -693,7 +693,7 @@
 
   /** Pastille de statut d'un EDB (le sous-statut « exécution partielle » a sa propre couleur). */
   function edbStatus(r, t) {
-    var cls = { pending: 'waiting_part', approved: 'maintenance', partial: 'high', executed: 'available', cancelled: 'neutral' }[r.display_status] || 'neutral';
+    var cls = { returned: 'high', pending: 'waiting_part', approved: 'maintenance', partial: 'high', executed: 'available', cancelled: 'neutral' }[r.display_status] || 'neutral';
     return '<span class="badge badge--' + cls + '">' + Core.escapeHtml(t('edb_status.' + r.display_status)) + '</span>';
   }
 

@@ -7,7 +7,12 @@
 if ($approval === null) {
     return;
 }
-$statusBadge = ['pending' => 'waiting_part', 'approved' => 'available', 'rejected' => 'breakdown', 'cancelled' => 'neutral'];
+$statusBadge = ['pending' => 'waiting_part', 'approved' => 'available', 'rejected' => 'breakdown', 'cancelled' => 'neutral', 'returned' => 'high'];
+$decisionBadge = ['favorable' => 'available', 'unfavorable' => 'breakdown', 'returned' => 'high'];
+$decisions = ['favorable' => t('approval_decision.favorable'), 'unfavorable' => t('approval_decision.unfavorable')];
+if (in_array($approval['entity_type'], \App\Services\ApprovalService::RETURNABLE, true)) {
+    $decisions['returned'] = t('approval_decision.returned');
+}
 $pending = $approval['status'] === 'pending';
 $stepRoleLabels = $pending ? implode(' / ', array_map(static fn (\App\Domain\Role $r): string => t($r->labelKey()), \App\Services\ApprovalService::stepRoles((string) $approval['step_role']))) : '';
 // Étape validée ailleurs que par ce formulaire (ex. contrôle technique d'un transfert : par la check-list).
@@ -43,7 +48,7 @@ $needsOverride = $canAct && (!$holds || $alreadyActed);
                     <?php foreach ($approval['actions'] as $action): ?>
                         <tr>
                             <td><?= e($action['step_name']) ?><br><span class="muted small"><?= e(t('approval_kind.' . $action['step_kind'])) ?></span></td>
-                            <td><span class="badge badge--<?= $action['decision'] === 'favorable' ? 'available' : 'breakdown' ?>"><?= e(t('approval_decision.' . $action['decision'])) ?></span></td>
+                            <td><span class="badge badge--<?= e($decisionBadge[$action['decision']] ?? 'neutral') ?>"><?= e(t('approval_decision.' . $action['decision'])) ?></span></td>
                             <td>
                                 <strong><?= e($action['actor_name']) ?></strong><br>
                                 <span class="muted small"><?= e(t('role.' . $action['acted_role'])) ?>
@@ -74,7 +79,7 @@ $needsOverride = $canAct && (!$holds || $alreadyActed);
             <?= csrf_field() ?>
             <div class="form-grid">
                 <?= $view->partial('partials/field', ['name' => 'decision', 'labelKey' => 'fields.decision', 'type' => 'select', 'required' => true, 'value' => old('decision'),
-                    'options' => ['favorable' => t('approval_decision.favorable'), 'unfavorable' => t('approval_decision.unfavorable')]]) ?>
+                    'options' => $decisions]) ?>
                 <?= $view->partial('partials/field', ['name' => 'comment', 'labelKey' => 'fields.comment', 'type' => 'text', 'value' => old('comment'),
                     'attrs' => ['maxlength' => 1000], 'hint' => t('approvals.comment_hint')]) ?>
                 <?php if ($needsOverride): ?>

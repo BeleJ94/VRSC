@@ -26,6 +26,10 @@ final class ApprovalService
 {
     public const FAVORABLE = 'favorable';
     public const UNFAVORABLE = 'unfavorable';
+    /** Renvoi au demandeur pour correction : la demande se ferme sans refus et le document repart en brouillon. */
+    public const RETURNED = 'returned';
+    /** Types de documents que le demandeur peut corriger et soumettre de nouveau. */
+    public const RETURNABLE = ['purchase_request'];
 
     public function __construct(
         private readonly Database $db,
@@ -91,11 +95,11 @@ final class ApprovalService
     public function act(int $requestId, array $input): array
     {
         $data = Validator::validate($input, [
-            'decision' => 'required|in:' . self::FAVORABLE . ',' . self::UNFAVORABLE,
+            'decision' => 'required|in:' . self::FAVORABLE . ',' . self::UNFAVORABLE . ',' . self::RETURNED,
             'comment' => 'string|max:1000',
             'override_reason' => 'string|max:500',
         ]);
-        if ($data['decision'] === self::UNFAVORABLE && $data['comment'] === null) {
+        if ($data['decision'] !== self::FAVORABLE && $data['comment'] === null) {
             throw Validator::fail('comment', 'required');
         }
         $user = $this->auth->user() ?? throw new HttpException(401, 'errors.unauthenticated');
@@ -104,6 +108,9 @@ final class ApprovalService
             $request = $this->approvals->findForUpdate($requestId) ?? throw HttpException::notFound();
             if ($request['status'] !== 'pending' || $request['current_step_id'] === null) {
                 throw Validator::fail('decision', 'approval_closed');
+            }
+            if ($data['decision'] === self::RETURNED && !in_array($request['entity_type'], self::RETURNABLE, true)) {
+                throw Validator::fail('decision', 'approval_return_unsupported');
             }
             $step = $this->approvals->step((int) $request['current_step_id']) ?? throw HttpException::notFound();
             $siteId = (int) $request['site_id'];
@@ -130,7 +137,9 @@ final class ApprovalService
             ]);
 
             $next = null;
-            if ($data['decision'] === self::UNFAVORABLE && (int) $step['is_blocking'] === 1) {
+            if ($data['decision'] === self::RETURNED) {
+                $status = 'returned';
+            } elseif ($data['decision'] === self::UNFAVORABLE && (int) $step['is_blocking'] === 1) {
                 $status = 'rejected';
             } else {
                 $next = $this->nextStep((int) $request['flow_id'], (int) $step['position'], $request['amount'] !== null ? (float) $request['amount'] : null);

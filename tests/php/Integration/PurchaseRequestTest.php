@@ -383,6 +383,70 @@ final class PurchaseRequestTest extends DatabaseTestCase
         self::assertSame([3, 2, 1], [(int) $summary['new_count'], (int) $summary['cancelled_count'], (int) $summary['closing_count']]);
     }
 
+    public function testReturnForCorrectionThenResubmitStartsANewApproval(): void
+    {
+        $id = $this->edb();
+        $this->approve($this->supervisor, PurchaseRequestService::ENTITY, $id);
+
+        // Un renvoi doit être motivé.
+        try {
+            $this->approve($this->logistics, PurchaseRequestService::ENTITY, $id, 'returned');
+            self::fail('Renvoi sans motif');
+        } catch (ValidationException $e) {
+            self::assertArrayHasKey('comment', $e->errors);
+        }
+        self::assertSame('returned', $this->approve($this->logistics, PurchaseRequestService::ENTITY, $id, 'returned', 'Préciser les engins concernés')['status']);
+        $row = $this->row('SELECT * FROM purchase_requests WHERE id = :id', ['id' => $id]);
+        self::assertSame(['returned', 'Préciser les engins concernés', 1, 0], [$row['status'], $row['return_reason'], (int) $row['return_count'], (int) $row['is_rejected']]);
+
+        // Rien ne peut être servi tant qu'il n'est pas approuvé.
+        $line = (int) $this->value('SELECT id FROM purchase_request_lines WHERE request_id = :r AND part_id IS NOT NULL', ['r' => $id]);
+        try {
+            $this->requests($this->keeperK)->issueFromStock($id, ['line_id' => $line, 'quantity' => '1']);
+            self::fail('Sortie sur un EDB renvoyé');
+        } catch (ValidationException $e) {
+            self::assertArrayHasKey('status', $e->errors);
+        }
+
+        $corrected = ['category' => 'parts', 'urgency' => 'normal', 'subject' => 'Filtres TB-01 à TB-03', 'reason' => 'Révision 500 h',
+            'lines' => [['part_id' => $this->part, 'quantity' => '6', 'est_unit_cost' => '20']]];
+        // Seul le demandeur corrige.
+        try {
+            $this->requests($this->keeperK)->resubmit($id, $corrected);
+            self::fail('Correction par un tiers');
+        } catch (HttpException $e) {
+            self::assertSame(403, $e->status);
+        }
+        $this->requests($this->requester)->resubmit($id, $corrected);
+        $row = $this->row('SELECT * FROM purchase_requests WHERE id = :id', ['id' => $id]);
+        self::assertSame(['pending', 'Filtres TB-01 à TB-03', '120.00'], [$row['status'], $row['subject'], $row['estimated_amount']]);
+        self::assertSame(1, (int) $this->value('SELECT COUNT(*) FROM purchase_request_lines WHERE request_id = :r', ['r' => $id]));
+        self::assertSame(['returned', 'pending'], array_column($this->db->fetchAll(
+            "SELECT status FROM approval_requests WHERE entity_type = 'purchase_request' AND entity_id = :e ORDER BY id", ['e' => $id]), 'status'));
+        self::assertSame(1, (int) $this->value("SELECT COUNT(*) FROM activity_log WHERE action = 'edb_resubmit' AND entity_id = :e", ['e' => $id]));
+
+        // Une seconde correction n'est possible qu'après un nouveau renvoi ; le nouveau circuit repart du début.
+        try {
+            $this->requests($this->requester)->resubmit($id, $corrected);
+            self::fail('Correction d\'un EDB en attente');
+        } catch (ValidationException $e) {
+            self::assertArrayHasKey('status', $e->errors);
+        }
+        $this->approveEdb($id);
+        self::assertSame('approved', $this->edbStatus($id));
+    }
+
+    public function testOnlyPurchaseRequestsCanBeReturned(): void
+    {
+        $request = $this->service($this->requester, \App\Services\ApprovalService::class)->start('purchase_request', 'stock_transfer', 999, $this->kolwezi, 50.0);
+        try {
+            $this->service($this->supervisor, \App\Services\ApprovalService::class)->act($request['id'], ['decision' => 'returned', 'comment' => 'À revoir']);
+            self::fail('Renvoi d\'un type non prévu');
+        } catch (ValidationException $e) {
+            self::assertArrayHasKey('decision', $e->errors);
+        }
+    }
+
     public function testValidationOfRequestAndPerimeter(): void
     {
         // Estimation « manquante » si une ligne n'est pas chiffrée.

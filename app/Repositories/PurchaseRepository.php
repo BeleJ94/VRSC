@@ -37,7 +37,7 @@ final class PurchaseRepository extends Repository
     public const CATEGORIES = ['parts', 'consumables', 'fuel', 'tyres', 'services', 'materials', 'other'];
     public const URGENCIES = ['normal', 'urgent', 'critical'];
     /** Statuts affichés : le sous-statut « exécution partielle » appartient à « approuvé non exécuté ». */
-    public const DISPLAY_STATUSES = ['pending', 'approved', 'partial', 'executed', 'cancelled'];
+    public const DISPLAY_STATUSES = ['pending', 'returned', 'approved', 'partial', 'executed', 'cancelled'];
     public const REPORTS = ['issued', 'executed', 'open'];
 
     /**
@@ -145,7 +145,7 @@ final class PurchaseRepository extends Repository
                         GREATEST(0, y.qty_requested - y.qty_satisfied) AS qty_remaining,
                         CASE WHEN y.estimated_amount IS NULL THEN NULL ELSE GREATEST(0, y.estimated_amount - y.received_value) END AS remaining_amount,
                         CASE WHEN y.status = 'approved' AND y.qty_satisfied > 0 THEN 'partial' ELSE y.status END AS display_status,
-                        CASE y.status WHEN 'pending' THEN 0 WHEN 'approved' THEN IF(y.qty_satisfied > 0, 2, 1) WHEN 'executed' THEN 3 ELSE 4 END AS status_rank,
+                        CASE y.status WHEN 'pending' THEN 0 WHEN 'returned' THEN 0 WHEN 'approved' THEN IF(y.qty_satisfied > 0, 2, 1) WHEN 'executed' THEN 3 ELSE 4 END AS status_rank,
                         CASE WHEN y.status <> 'approved' THEN NULL
                              WHEN y.qty_on_order > 0 THEN 'delivery'
                              ELSE 'purchase' END AS stage,
@@ -227,6 +227,25 @@ final class PurchaseRepository extends Repository
         }
 
         return $id;
+    }
+
+    /** Remplace le contenu d'un EDB renvoyé pour correction et le remet en attente d'approbation. */
+    public function replace(int $id, array $data, array $lines): void
+    {
+        $this->db->execute(
+            "UPDATE purchase_requests SET department_id = :department_id, project_id = :project_id, cost_center_id = :cost_center_id, equipment_id = :equipment_id,
+                    category = :category, urgency = :urgency, subject = :subject, reason = :reason, estimated_amount = :estimated_amount,
+                    status = 'pending'
+              WHERE id = :id",
+            array_intersect_key($data, array_flip(['department_id', 'project_id', 'cost_center_id', 'equipment_id', 'category', 'urgency', 'subject', 'reason', 'estimated_amount'])) + ['id' => $id]
+        );
+        $this->db->execute('DELETE FROM purchase_request_lines WHERE request_id = :id', ['id' => $id]);
+        foreach ($lines as $line) {
+            $this->db->execute(
+                'INSERT INTO purchase_request_lines (request_id, part_id, description, unit, qty_requested, est_unit_cost) VALUES (:r, :p, :d, :u, :q, :c)',
+                ['r' => $id, 'p' => $line['part_id'], 'd' => $line['description'], 'u' => $line['unit'], 'q' => $line['quantity'], 'c' => $line['est_unit_cost']]
+            );
+        }
     }
 
     public function setStatus(int $id, string $status, array $extra = []): void
