@@ -194,6 +194,7 @@ return static function (Router $r): void {
     $r->post('/edb/{id}/quotes/select', [PurchaseController::class, 'selectQuote'], ['permission' => 'purchase.manage']);
     $r->post('/edb/{id}/orders', [PurchaseController::class, 'createOrder'], ['permission' => 'purchase.manage']);
     $r->get('/purchases', [PurchaseController::class, 'orders'], ['permission' => 'edb.view']);
+    $r->get('/purchases/risks', [PurchaseController::class, 'risks'], ['permission' => 'edb.view']);
     $r->get('/purchases/{id}', [PurchaseController::class, 'order'], ['permission' => 'edb.view']);
     $r->post('/purchases/{id}/receive', [PurchaseController::class, 'receive'], ['permission' => 'stock.move']);
     $r->post('/purchases/{id}/cancel', [PurchaseController::class, 'cancelOrder'], ['permission' => 'purchase.manage']);

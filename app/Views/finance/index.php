@@ -1,7 +1,7 @@
 <?php
 /**
  * Tableau de bord financier : à vérifier, à payer, impayés fournisseurs, engagements, avances à justifier, caisses.
- * @var array $summary  @var array $toPay  @var array $unpaid  @var array $advances  @var array $registers
+ * @var array $summary  @var array $toPay  @var array $unpaid  @var array $advances  @var array $registers  @var array $dueAlerts
  */
 ?>
 <div class="page-header">
@@ -19,6 +19,40 @@
     <?php endif; ?>
 </div>
 <?= $view->partial('finance/_tabs', ['active' => 'index']) ?>
+
+<?php if ($dueAlerts['overdue_count'] + $dueAlerts['soon_count'] > 0): ?>
+<section class="card" id="due-alerts">
+    <div class="card__title"><h2><i data-lucide="calendar-clock"></i> <?= e(t('finance.due_alerts')) ?></h2></div>
+    <div class="kpis kpis--compact">
+        <a class="kpi<?= $dueAlerts['overdue_count'] > 0 ? ' kpi--alert' : '' ?>" href="<?= e(url('/finance/invoices', ['due' => 'overdue'])) ?>">
+            <div class="kpi__label"><?= e(t('finance.due_overdue')) ?></div>
+            <div class="kpi__value"><?= e((string) $dueAlerts['overdue_count']) ?></div>
+            <div class="kpi__hint"><?= e(format_money($dueAlerts['overdue_amount'])) ?></div>
+        </a>
+        <a class="kpi<?= $dueAlerts['soon_count'] > 0 ? ' kpi--warn' : '' ?>" href="<?= e(url('/finance/invoices', ['due' => 'soon'])) ?>">
+            <div class="kpi__label"><?= e(t('finance.due_soon', ['days' => \App\Repositories\FinanceRepository::DUE_SOON_DAYS])) ?></div>
+            <div class="kpi__value"><?= e((string) $dueAlerts['soon_count']) ?></div>
+            <div class="kpi__hint"><?= e(format_money($dueAlerts['soon_amount'])) ?></div>
+        </a>
+    </div>
+    <div class="table-wrap">
+        <table class="table table--compact">
+            <thead><tr><th><?= e(t('fields.invoice_number')) ?></th><th><?= e(t('fields.supplier_id')) ?></th><th><?= e(t('fields.due_date')) ?></th><th class="num"><?= e(t('finance.unpaid')) ?></th><th></th></tr></thead>
+            <tbody>
+            <?php foreach (array_slice($dueAlerts['items'], 0, 10) as $i): ?>
+                <tr>
+                    <td><a href="<?= e(url('/finance/invoices/' . $i['id'])) ?>"><strong><?= e($i['invoice_number']) ?></strong></a><br><span class="muted small"><?= e($i['site']) ?></span></td>
+                    <td><?= e($i['supplier']) ?></td>
+                    <td class="nowrap"><?= e(format_date($i['due_date'] ?? $i['invoice_date'])) ?><?= $view->partial('finance/_due', ['invoice' => $i]) ?></td>
+                    <td class="num"><strong><?= e(format_money($i['unpaid'])) ?></strong><?php if ((float) $i['in_progress'] > 0): ?><br><span class="muted small"><?= e(t('finance.in_progress', ['amount' => format_money($i['in_progress'])])) ?></span><?php endif; ?></td>
+                    <td class="num"><?php if ($currentUser->can('finance.request') && (float) $i['payable'] > 0): ?><a class="btn btn--sm btn--primary" href="<?= e(url('/finance/payments/create', ['invoice_id' => $i['id']])) ?>"><i data-lucide="banknote"></i><?= e(t('finance.request_payment')) ?></a><?php endif; ?></td>
+                </tr>
+            <?php endforeach; ?>
+            </tbody>
+        </table>
+    </div>
+</section>
+<?php endif; ?>
 
 <div class="kpis kpis--compact">
     <a class="kpi<?= (int) $summary['pending_count'] > 0 ? ' kpi--warn' : '' ?>" href="<?= e(url('/finance/payments', ['status' => 'pending'])) ?>">

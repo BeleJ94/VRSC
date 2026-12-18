@@ -1,8 +1,9 @@
 <?php
 /**
  * Factures fournisseurs et suivi des impayés ; les notes de crédit et de débit sont déduites du reste à payer.
- * @var array $invoices  @var bool $unpaidOnly  @var bool $canRecord  @var bool $canRequest
+ * @var array $invoices  @var bool $unpaidOnly  @var bool $canRecord  @var bool $canRequest  @var string|null $due  @var array $dueCounts
  */
+$dueLabels = ['overdue' => t('finance.due_overdue'), 'soon' => t('finance.due_soon', ['days' => \App\Repositories\FinanceRepository::DUE_SOON_DAYS])];
 ?>
 <div class="page-header">
     <div class="page-title">
@@ -17,8 +18,11 @@
 <?= $view->partial('finance/_tabs', ['active' => 'invoices']) ?>
 
 <nav class="chips" aria-label="<?= e(t('fields.status')) ?>">
-    <a class="chip-btn" aria-pressed="<?= $unpaidOnly ? 'false' : 'true' ?>" href="<?= e(url('/finance/invoices')) ?>"><?= e(t('common.all')) ?></a>
-    <a class="chip-btn" aria-pressed="<?= $unpaidOnly ? 'true' : 'false' ?>" href="<?= e(url('/finance/invoices', ['unpaid' => 1])) ?>"><?= e(t('finance.unpaid_only')) ?></a>
+    <a class="chip-btn" aria-pressed="<?= $unpaidOnly || $due !== null ? 'false' : 'true' ?>" href="<?= e(url('/finance/invoices')) ?>"><?= e(t('common.all')) ?></a>
+    <?php foreach ($dueLabels as $key => $label): ?>
+        <a class="chip-btn" aria-pressed="<?= $due === $key ? 'true' : 'false' ?>" href="<?= e(url('/finance/invoices', ['due' => $key])) ?>"><?= e($label) ?><?php if ($dueCounts[$key] > 0): ?> <span class="badge badge--<?= $key === 'overdue' ? 'critical' : 'high' ?>"><?= e((string) $dueCounts[$key]) ?></span><?php endif; ?></a>
+    <?php endforeach; ?>
+    <a class="chip-btn" aria-pressed="<?= $unpaidOnly && $due === null ? 'true' : 'false' ?>" href="<?= e(url('/finance/invoices', ['unpaid' => 1])) ?>"><?= e(t('finance.unpaid_only')) ?></a>
 </nav>
 
 <section class="card">
@@ -50,7 +54,8 @@
                             </td>
                             <td><?= e($i['supplier']) ?></td>
                             <td><a href="<?= e(url('/purchases/' . $i['order_id'])) ?>"><?= e($i['order_reference']) ?></a><br><a class="muted small" href="<?= e(url('/edb/' . $i['request_id'])) ?>"><?= e($i['request_reference']) ?></a></td>
-                            <td class="nowrap<?= !$cancelled && (float) $i['unpaid'] > 0 && $i['due_date'] !== null && (int) $i['overdue_days'] > 0 ? ' overdue' : '' ?>"><?= e($i['due_date'] ? format_date($i['due_date']) : '—') ?></td>
+                            <td class="nowrap<?= !$cancelled && (float) $i['unpaid'] > 0 && $i['due_date'] !== null && (int) $i['overdue_days'] > 0 ? ' overdue' : '' ?>"><?= e($i['due_date'] ? format_date($i['due_date']) : '—') ?>
+                                <?= $cancelled ? '' : $view->partial('finance/_due', ['invoice' => $i]) ?></td>
                             <td class="num"><?= e(format_money($i['net_amount'])) ?></td>
                             <td class="num"><?= e(format_money($i['vat_amount'])) ?></td>
                             <td class="num"><?= e(format_money($i['amount'])) ?>

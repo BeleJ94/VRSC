@@ -46,6 +46,7 @@ final class FinanceController extends Controller
             'summary' => $this->finance->dashboard($siteId),
             'toPay' => $this->finance->payments(['status' => 'approved', 'site_id' => $siteId]),
             'unpaid' => array_slice($this->finance->invoices(['unpaid' => true, 'site_id' => $siteId]), 0, 15),
+            'dueAlerts' => $this->finance->dueAlerts($siteId),
             'advances' => $this->finance->payments(['to_justify' => true, 'site_id' => $siteId]),
             'registers' => $this->finance->registers($siteId),
         ]);
@@ -55,9 +56,15 @@ final class FinanceController extends Controller
 
     public function invoices(Request $request): Response
     {
+        $due = $request->string('due');
+        $due = in_array($due, FinanceRepository::DUE_FILTERS, true) ? $due : null;
+        $alerts = $this->finance->dueAlerts($this->siteFilter($request));
+
         return $this->render('finance/invoices', [
             'title' => t('finance.invoices'),
-            'invoices' => $this->finance->invoices(['unpaid' => $request->string('unpaid') === '1', 'site_id' => $this->siteFilter($request)]),
+            'invoices' => $this->finance->invoices(['unpaid' => $request->string('unpaid') === '1', 'due' => $due, 'site_id' => $this->siteFilter($request)]),
+            'due' => $due,
+            'dueCounts' => ['overdue' => $alerts['overdue_count'], 'soon' => $alerts['soon_count']],
             'unpaidOnly' => $request->string('unpaid') === '1',
             'canRecord' => $this->user()->can('finance.invoice'),
             'canRequest' => $this->user()->can('finance.request'),

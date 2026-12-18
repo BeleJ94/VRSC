@@ -21,6 +21,7 @@ $sections = [
     'purchasing' => ['nav.section_purchasing', [
         ['/edb', 'file-pen-line', 'nav.edb', 'edb.view', 'count' => 'edb'],
         ['/purchases', 'receipt-text', 'nav.purchases', 'edb.view'],
+        ['/purchases/risks', 'shield-alert', 'nav.supply_risks', 'edb.view'],
         ['/references/suppliers', 'handshake', 'nav.suppliers', 'edb.view'],
     ]],
     'stores' => ['nav.section_stores', [
@@ -49,7 +50,7 @@ $sections = [
     'finance' => ['nav.section_finance', [
         ['/finance', 'landmark', 'nav.finance', 'finance.view'],
         ['/finance/payments', 'banknote', 'nav.finance_payments', 'finance.view', 'count' => 'payments'],
-        ['/finance/invoices', 'file-text', 'nav.finance_invoices', 'finance.view'],
+        ['/finance/invoices', 'file-text', 'nav.finance_invoices', 'finance.view', 'badge' => 'invoices_overdue invoices_soon'],
         ['/finance/vat', 'percent', 'nav.finance_vat', 'vat.view'],
         ['/finance/cash', 'wallet', 'nav.finance_cash', 'finance.view'],
     ]],

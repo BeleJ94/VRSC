@@ -21,7 +21,7 @@ final class NotificationController extends Controller
 
     public function index(Request $request): Response
     {
-        $items = $this->notifications->items($this->user()->can('parts.view'));
+        $items = $this->notifications->items($this->user()->can('parts.view'), $this->user()->can('finance.view'));
 
         return $this->json([
             'count' => count(array_filter($items, static fn (array $i) => $i['level'] === 'bad')),

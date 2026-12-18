@@ -58,12 +58,23 @@ final class FinanceRepository extends Repository
      *
      * @param array{unpaid?: bool, site_id?: ?int, order_id?: ?int} $filters
      */
+    /** Échéance proche : factures impayées dues dans ce nombre de jours. */
+    public const DUE_SOON_DAYS = 7;
+    public const DUE_FILTERS = ['overdue', 'soon'];
+
     public function invoices(array $filters = []): array
     {
         [$scopeSql, $params] = $this->scope->clause('i.site_id');
         $where = $scopeSql . " AND i.doc_type = 'invoice'";
-        if (!empty($filters['unpaid'])) {
+        $due = $filters['due'] ?? null;
+        if (!empty($filters['unpaid']) || in_array($due, self::DUE_FILTERS, true)) {
             $where .= " AND i.status = 'recorded' AND i.amount + COALESCE(n.notes, 0) - COALESCE(pay.paid, 0) > 0.005";
+        }
+        // Sans échéance saisie, la facture est due à sa date.
+        if ($due === 'overdue') {
+            $where .= ' AND COALESCE(i.due_date, i.invoice_date) < CURDATE()';
+        } elseif ($due === 'soon') {
+            $where .= ' AND COALESCE(i.due_date, i.invoice_date) BETWEEN CURDATE() AND DATE_ADD(CURDATE(), INTERVAL ' . self::DUE_SOON_DAYS . ' DAY)';
         }
         if (!empty($filters['site_id'])) {
             $where .= ' AND i.site_id = :site';
@@ -75,6 +86,23 @@ final class FinanceRepository extends Repository
         }
 
         return $this->db->fetchAll('SELECT ' . self::INVOICE_SELECT . ' FROM ' . self::INVOICE_FROM . " WHERE $where ORDER BY i.status, COALESCE(i.due_date, i.invoice_date), i.id LIMIT 500", $params);
+    }
+
+    /**
+     * Échéances fournisseurs : impayés en retard et dus sous DUE_SOON_DAYS jours (nombre, reste à payer),
+     * avec les factures concernées, les plus urgentes d'abord.
+     *
+     * @return array{overdue_count: int, overdue_amount: float, soon_count: int, soon_amount: float, items: list<array>}
+     */
+    public function dueAlerts(?int $siteId = null): array
+    {
+        $overdue = $this->invoices(['due' => 'overdue', 'site_id' => $siteId]);
+        $soon = $this->invoices(['due' => 'soon', 'site_id' => $siteId]);
+        $sum = static fn (array $rows): float => round(array_sum(array_map(static fn (array $i): float => (float) $i['unpaid'], $rows)), 2);
+        $items = array_merge($overdue, $soon);
+        usort($items, static fn (array $a, array $b): int => (int) $b['overdue_days'] <=> (int) $a['overdue_days']);
+
+        return ['overdue_count' => count($overdue), 'overdue_amount' => $sum($overdue), 'soon_count' => count($soon), 'soon_amount' => $sum($soon), 'items' => $items];
     }
 
     public function findInvoice(int $id, bool $forUpdate = false): ?array

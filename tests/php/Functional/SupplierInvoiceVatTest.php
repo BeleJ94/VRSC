@@ -86,6 +86,33 @@ final class SupplierInvoiceVatTest extends DatabaseTestCase
         return $this->service($this->finance, VatRepository::class)->position($period, $period, $site);
     }
 
+    public function testDueDateAlertsListOverdueAndSoonUnpaidInvoices(): void
+    {
+        $day = static fn (int $d): string => date('Y-m-d', strtotime("$d days"));
+        $late = $this->invoices()->record($this->input('F-LATE', '116', [[100.0, 'TVA16']], ['invoice_date' => $day(-40), 'due_date' => $day(-10)]));
+        $soon = $this->invoices()->record($this->input('F-SOON', '58', [[50.0, 'TVA16']], ['invoice_date' => $day(-5), 'due_date' => $day(3)]));
+        $this->invoices()->record($this->input('F-LATER', '58', [[50.0, 'TVA16']], ['invoice_date' => $day(-5), 'due_date' => $day(30)]));
+        $paid = $this->invoices()->record($this->input('F-PAID', '58', [[50.0, 'TVA16']], ['invoice_date' => $day(-40), 'due_date' => $day(-20)]));
+        $this->db->execute("INSERT INTO payment_requests (reference, kind, site_id, invoice_id, order_id, beneficiary, amount, reason, status, requested_by)
+                            VALUES ('PAY-T', 'invoice', :s, :i, :o, 'Katanga Diesel', 58, 'Règlement', 'paid', :u)", ['s' => $this->site, 'i' => $paid, 'o' => $this->order, 'u' => $this->finance]);
+
+        $alerts = $this->service($this->finance, FinanceRepository::class)->dueAlerts();
+        self::assertEquals([1, 116.0, 1, 58.0], [$alerts['overdue_count'], $alerts['overdue_amount'], $alerts['soon_count'], $alerts['soon_amount']]);
+        self::assertSame([$late, $soon], array_map('intval', array_column($alerts['items'], 'id')), 'Le retard le plus ancien d\'abord ; payée et lointaine exclues');
+
+        // Liste filtrée, encart du tableau de bord financier et cloche.
+        $session = Session::memory(['auth_user_id' => $this->finance, '_csrf_token' => self::TOKEN]);
+        $list = $this->http($session, 'GET', '/finance/invoices?due=overdue')->body;
+        self::assertStringContainsString('F-LATE', $list);
+        self::assertStringNotContainsString('F-SOON', $list);
+        self::assertStringContainsString('En retard de 10 j', $list);
+        $home = $this->http($session, 'GET', '/finance')->body;
+        self::assertStringContainsString('Échéances fournisseurs', $home);
+        self::assertStringContainsString('Dans 3 j', $home);
+        $bell = json_decode($this->http($session, 'GET', '/notifications', [], self::AJAX)->body, true);
+        self::assertContains('invoices_overdue', array_column($bell['items'] ?? $bell, 'key'));
+    }
+
     public function testVatIsComputedPerLineAndTheOrderIsComparedNet(): void
     {
         $this->refused('amount', fn () => $this->invoices()->record($this->input('F1', '700', [[600.0, 'TVA16']])));

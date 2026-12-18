@@ -7,6 +7,7 @@ namespace App\Services;
 use App\Repositories\AlertRepository;
 use App\Repositories\EquipmentDocumentRepository;
 use App\Repositories\EquipmentRepository;
+use App\Repositories\FinanceRepository;
 use App\Repositories\PreventivePlanRepository;
 use App\Repositories\ProcurementRepository;
 use App\Repositories\WorkOrderRepository;
@@ -25,14 +26,16 @@ final class NotificationService
         private readonly AlertRepository $alerts,
         private readonly MeterMonitorService $meters,
         private readonly EquipmentDocumentRepository $documents,
+        private readonly FinanceRepository $finance,
     ) {
     }
 
     /**
      * @param bool $withStock inclure les alertes de stock (réservées aux profils qui voient les pièces)
+     * @param bool $withFinance inclure les échéances des factures fournisseurs (profils qui voient la finance)
      * @return list<array{key: string, level: string, icon: string, count: int, label: string, drill: ?array, link: ?string}>
      */
-    public function items(bool $withStock = true): array
+    public function items(bool $withStock = true, bool $withFinance = false): array
     {
         $wo = $this->workOrders->kpis();
         $down = $this->equipment->countByStatus()['breakdown'] ?? 0;
@@ -74,6 +77,11 @@ final class NotificationService
             $spec('documents', '/documents/data', t('doc_state_title.expired'), ['state' => 'expired'], '/documents', '/equipment/{equipment_id}'));
         $add('documents_soon', 'warn', 'file-clock', count($documents) - $expired,
             $spec('documents', '/documents/data', t('doc_state_title.soon'), ['state' => 'soon'], '/documents', '/equipment/{equipment_id}'));
+        if ($withFinance) {
+            $due = $this->finance->dueAlerts();
+            $add('invoices_overdue', 'bad', 'calendar-x', $due['overdue_count'], null, url('/finance/invoices', ['due' => 'overdue']));
+            $add('invoices_soon', 'warn', 'calendar-clock', $due['soon_count'], null, url('/finance/invoices', ['due' => 'soon']));
+        }
         $add('wear', 'info', 'trending-down', count($this->alerts->prematureWear()), null, url('/alerts') . '#wear');
         $add('overuse', 'info', 'droplets', count($this->alerts->lubricantOveruse()), null, url('/alerts') . '#overuse');
 

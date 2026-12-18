@@ -13,6 +13,7 @@ use App\Repositories\PartRepository;
 use App\Repositories\PurchaseRepository;
 use App\Repositories\ReferenceRepository;
 use App\Repositories\SiteRepository;
+use App\Repositories\SupplyRiskRepository;
 use App\Repositories\UserRepository;
 use App\Services\ApprovalService;
 use App\Services\AttachmentService;
@@ -35,6 +36,7 @@ final class PurchaseController extends Controller
         private readonly PartRepository $parts,
         private readonly UserRepository $users,
         private readonly Database $db,
+        private readonly SupplyRiskRepository $risks,
     ) {
         parent::__construct($ctx);
     }
@@ -210,6 +212,23 @@ final class PurchaseController extends Controller
         $orderId = $this->orders->createOrder($this->id($params), $request->body);
 
         return $this->redirect("/purchases/$orderId", t('flash.created'));
+    }
+
+    /** Délais d'approvisionnement et indicateurs de risque : retards, ruptures probables, délais par fournisseur et par article. */
+    public function risks(Request $request): Response
+    {
+        $siteId = $this->siteFilter($request);
+
+        return $this->render('edb/risks', [
+            'title' => t('risk.title'),
+            'siteId' => $siteId,
+            'sites' => $this->sites->listActive(),
+            'kpis' => $this->risks->kpis($siteId),
+            'lateOrders' => $this->risks->lateOrders($siteId),
+            'stockouts' => $this->risks->stockouts($siteId),
+            'suppliers' => $this->risks->suppliers($siteId),
+            'partDelays' => $this->risks->parts($siteId),
+        ]);
     }
 
     public function orders(Request $request): Response
