@@ -1,7 +1,7 @@
 <?php
 /**
  * Demandes de décaissement : à vérifier / approuver, à payer, payées, avances à justifier.
- * @var array $payments  @var string|null $status  @var bool $toJustify  @var bool $canRequest
+ * @var array $payments  @var string|null $status  @var bool $toJustify  @var bool $canRequest  @var array|null $equipment filtre par engin
  */
 $badge = ['pending' => 'waiting_part', 'approved' => 'maintenance', 'paid' => 'available', 'rejected' => 'breakdown', 'cancelled' => 'neutral'];
 ?>
@@ -28,6 +28,10 @@ $badge = ['pending' => 'waiting_part', 'approved' => 'maintenance', 'paid' => 'a
     <?php endforeach; ?>
     <a class="chip-btn" aria-pressed="<?= $toJustify ? 'true' : 'false' ?>" href="<?= e(url('/finance/payments', ['to_justify' => 1])) ?>"><?= e(t('finance.kpi_advances')) ?></a>
 </nav>
+<?php if ($equipment !== null): ?>
+    <p class="chips"><span class="chip-btn" aria-pressed="true"><?= e(t('fields.equipment_id')) ?> : <?= e($equipment['code'] . ' – ' . $equipment['name']) ?></span>
+        <a class="btn btn--sm" href="<?= e(url('/finance/payments')) ?>"><i data-lucide="x"></i><?= e(t('finance.equipment_filter_clear')) ?></a></p>
+<?php endif; ?>
 
 <section class="card">
     <?php if ($payments === []): ?>
@@ -51,7 +55,7 @@ $badge = ['pending' => 'waiting_part', 'approved' => 'maintenance', 'paid' => 'a
                             <td><a href="<?= e(url('/finance/payments/' . $p['id'])) ?>"><strong><?= e($p['reference']) ?></strong></a><br><span class="muted small"><?= e(t('payment_kind.' . $p['kind'])) ?> · <?= e(format_date($p['requested_at'])) ?></span></td>
                             <td><?= e($p['beneficiary']) ?><br><span class="muted small"><?= e($p['requester']) ?></span></td>
                             <td class="small"><?= e(implode(' · ', array_filter([$p['request_reference'], $p['order_reference'], $p['invoice_number']])) ?: t('finance.direct_expense')) ?></td>
-                            <td class="small"><?= e(implode(' · ', array_filter([$p['site'], $p['project'], $p['cost_center']]))) ?></td>
+                            <td class="small"><?= e(implode(' · ', array_filter([$p['site'], $p['project'], $p['cost_center'], $p['equipment_code']]))) ?></td>
                             <td class="num"><strong><?= e(format_money($p['amount'])) ?></strong>
                                 <?php if ((float) $p['to_justify'] > 0): ?><br><span class="badge badge--waiting_part"><?= e(t('finance.to_justify', ['amount' => format_money($p['to_justify'])])) ?></span><?php endif; ?>
                             </td>

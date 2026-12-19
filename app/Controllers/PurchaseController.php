@@ -13,7 +13,9 @@ use App\Repositories\PartRepository;
 use App\Repositories\PurchaseRepository;
 use App\Repositories\ReferenceRepository;
 use App\Repositories\SiteRepository;
+use App\Repositories\ExecutiveDashboardRepository;
 use App\Repositories\SupplyRiskRepository;
+use App\Repositories\VatRepository;
 use App\Repositories\UserRepository;
 use App\Services\ApprovalService;
 use App\Services\AttachmentService;
@@ -37,6 +39,8 @@ final class PurchaseController extends Controller
         private readonly UserRepository $users,
         private readonly Database $db,
         private readonly SupplyRiskRepository $risks,
+        private readonly ExecutiveDashboardRepository $executive,
+        private readonly VatRepository $vat,
     ) {
         parent::__construct($ctx);
     }
@@ -228,7 +232,31 @@ final class PurchaseController extends Controller
             'stockouts' => $this->risks->stockouts($siteId),
             'suppliers' => $this->risks->suppliers($siteId),
             'partDelays' => $this->risks->parts($siteId),
+            'controls' => $this->controls($siteId),
         ]);
+    }
+
+    /**
+     * KRI de contrôle (cahier des charges § 3) : documents expirés, doublons de factures, anomalies fiscales,
+     * accès refusés. Chaque indicateur n'est calculé que pour qui a le droit d'ouvrir la page de détail.
+     */
+    private function controls(?int $siteId): array
+    {
+        $user = $this->user();
+        $out = ['documents' => $this->executive->expiredDocuments($siteId), 'duplicates' => null, 'fiscal' => null, 'denied' => null, 'failed' => null,
+            'from' => date('Y-m', (int) strtotime('first day of -11 months')), 'to' => date('Y-m')];
+        if ($user->can('vat.view')) {
+            $codes = array_column($this->vat->anomalies($out['from'], $out['to'], $siteId), 'code');
+            $out['duplicates'] = count(array_keys($codes, 'duplicate', true));
+            $out['fiscal'] = count($codes) - $out['duplicates'];
+        }
+        if ($user->can('activity.view')) {
+            $access = $this->risks->accessIncidents();
+            $out['denied'] = $access['access_denied'];
+            $out['failed'] = $access['login_failed'];
+        }
+
+        return $out;
     }
 
     public function orders(Request $request): Response

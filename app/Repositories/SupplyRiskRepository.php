@@ -30,6 +30,17 @@ final class SupplyRiskRepository extends Repository
         return [$sql, $params];
     }
 
+    /** Accès refusés et connexions échouées des 30 derniers jours (journal d'activité, tous sites). */
+    public function accessIncidents(int $days = 30): array
+    {
+        $row = $this->db->fetchOne(
+            "SELECT COALESCE(SUM(action = 'access_denied'), 0) AS access_denied, COALESCE(SUM(action = 'login_failed'), 0) AS login_failed
+               FROM activity_log WHERE action IN ('access_denied', 'login_failed') AND created_at >= DATE_SUB(NOW(), INTERVAL " . $days . ' DAY)'
+        ) ?? [];
+
+        return ['access_denied' => (int) ($row['access_denied'] ?? 0), 'login_failed' => (int) ($row['login_failed'] ?? 0)];
+    }
+
     /** Commandes des 12 derniers mois avec leur première et dernière réception. */
     private function ordersSql(string $scopeSql): string
     {

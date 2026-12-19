@@ -124,4 +124,25 @@ final class SupplyRiskTest extends DatabaseTestCase
         $encoder = $this->createUser('encoder', [$this->kolwezi]);
         self::assertSame(403, $this->http(Session::memory(['auth_user_id' => $encoder]), 'GET', '/purchases/risks')->status);
     }
+
+    /** KRI de contrôle : accès refusés comptés sur 30 jours, visibles du seul profil qui peut ouvrir le journal ; indicateurs fiscaux réservés à la TVA. */
+    public function testControlKrisFollowRights(): void
+    {
+        $this->db->execute("INSERT INTO activity_log (entity_type, action, created_at) VALUES
+            ('access', 'access_denied', NOW()), ('access', 'access_denied', NOW()), ('auth', 'login_failed', NOW()),
+            ('access', 'access_denied', DATE_SUB(NOW(), INTERVAL 40 DAY))");
+        self::assertSame(['access_denied' => 2, 'login_failed' => 1], $this->service($this->buyer, SupplyRiskRepository::class)->accessIncidents());
+
+        $admin = $this->http(Session::memory(['auth_user_id' => $this->createUser('admin', [], true)]), 'GET', '/purchases/risks');
+        self::assertSame(200, $admin->status);
+        foreach (['risk.kri_documents', 'risk.kri_duplicates', 'risk.kri_fiscal', 'risk.kri_denied', 'risk.kri_sync'] as $key) {
+            self::assertStringContainsString(e(t($key)), $admin->body, $key);
+        }
+        self::assertStringContainsString(e(t('risk.kri_failed', ['count' => 1])), $admin->body);
+
+        $logistics = $this->http(Session::memory(['auth_user_id' => $this->buyer]), 'GET', '/purchases/risks')->body;
+        self::assertStringContainsString(e(t('risk.kri_documents')), $logistics);
+        self::assertStringNotContainsString(e(t('risk.kri_fiscal')), $logistics);
+        self::assertStringNotContainsString(e(t('risk.kri_denied')), $logistics);
+    }
 }

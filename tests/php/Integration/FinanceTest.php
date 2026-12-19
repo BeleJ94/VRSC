@@ -280,6 +280,13 @@ final class FinanceTest extends DatabaseTestCase
         $this->approvePayment($advance);
         $this->payments($this->cashier)->pay($advance, ['payment_method_id' => $this->method('VIREMENT'), 'payment_reference' => 'VIR-30'], $this->file());
         self::assertEqualsWithDelta(80.0, (float) $costs()[$truck], 0.001);
+
+        // Imputation par engin dans la Finance : rapport des dépenses regroupé par engin, liste filtrée par engin.
+        $finance = $this->service($this->finance, FinanceRepository::class);
+        $byEquipment = array_column($finance->spend(DataTableRequest::fromQuery(['length' => 50], FinanceRepository::SORTABLE, ['x.label', 'ASC']), 'equipment', date('Y-m-01'), date('Y-m-t'))['data'], null, 'label');
+        self::assertEqualsWithDelta(110.0, (float) $byEquipment['CAM-01 – ' . $this->value('SELECT name FROM equipment WHERE id = :id', ['id' => $truck])]['paid'], 0.001);
+        self::assertSame([$advance, $id], array_map('intval', array_column($finance->payments(['equipment_id' => $truck]), 'id')));
+        self::assertNull($this->service($this->requester, FinanceRepository::class)->equipmentInScope($other));
     }
 
     public function testPayerIsNeitherRequesterNorApprover(): void

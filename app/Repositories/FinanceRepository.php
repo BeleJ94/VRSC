@@ -21,7 +21,7 @@ final class FinanceRepository extends Repository
         'advances' => 'x.advances',
     ];
 
-    public const GROUPS = ['site', 'project', 'cost_center', 'category'];
+    public const GROUPS = ['site', 'project', 'cost_center', 'category', 'equipment'];
     public const KINDS = ['invoice', 'advance', 'expense'];
     public const STATUSES = ['pending', 'approved', 'paid', 'rejected', 'cancelled'];
     public const CATEGORIES = ['parts', 'consumables', 'fuel', 'tyres', 'services', 'materials', 'maintenance', 'other'];
@@ -289,6 +289,10 @@ final class FinanceRepository extends Repository
         if (!empty($filters['to_justify'])) {
             $where .= " AND p.kind = 'advance' AND p.status = 'paid' AND p.amount - p.justified_amount - p.returned_amount > 0";
         }
+        if (!empty($filters['equipment_id'])) {
+            $where .= ' AND p.equipment_id = :eq';
+            $params['eq'] = (int) $filters['equipment_id'];
+        }
         if (!empty($filters['request_id'])) {
             $where .= ' AND p.request_id = :req';
             $params['req'] = (int) $filters['request_id'];
@@ -299,6 +303,14 @@ final class FinanceRepository extends Repository
               ORDER BY FIELD(p.status, 'pending', 'approved', 'paid', 'rejected', 'cancelled'), p.id DESC LIMIT 500",
             $params
         );
+    }
+
+    /** Engin visible dans le périmètre (filtre de la liste des décaissements). */
+    public function equipmentInScope(int $id): ?array
+    {
+        [$scopeSql, $params] = $this->scope->clause('site_id');
+
+        return $this->db->fetchOne("SELECT id, code, name FROM equipment WHERE id = :id AND $scopeSql", ['id' => $id] + $params);
     }
 
     public function findPayment(int $id, bool $forUpdate = false): ?array
@@ -496,7 +508,7 @@ final class FinanceRepository extends Repository
     }
 
     /**
-     * Dépenses d'une période par site, projet, centre de coûts ou catégorie : demandé, approuvé, engagé, payé, restant,
+     * Dépenses d'une période par site, projet, centre de coûts, catégorie ou engin : demandé, approuvé, engagé, payé, restant,
      * avances à justifier. Engagé = commandes émises + dépenses directes et avances approuvées (chaque montant une seule fois).
      */
     public function spend(DataTableRequest $dt, string $group, string $from, string $to, ?int $siteId = null): array
@@ -527,8 +539,10 @@ final class FinanceRepository extends Repository
         [$scopeO, $paramsO] = $this->scope->clause('o.site_id', 'so');
         $siteP = $siteId !== null ? ' AND p.site_id = ' . (int) $siteId : '';
         $siteO = $siteId !== null ? ' AND o.site_id = ' . (int) $siteId : '';
-        $dimP = ['site' => 's.name', 'project' => "COALESCE(pj.code, '—')", 'cost_center' => "COALESCE(cc.code, '—')", 'category' => 'p.category'][$group];
-        $dimO = ['site' => 's.name', 'project' => "COALESCE(pj.code, '—')", 'cost_center' => "COALESCE(cc.code, '—')", 'category' => 'r.category'][$group];
+        $dimP = ['site' => 's.name', 'project' => "COALESCE(pj.code, '—')", 'cost_center' => "COALESCE(cc.code, '—')", 'category' => 'p.category',
+            'equipment' => "COALESCE(CONCAT(eq.code, ' – ', eq.name), '—')"][$group];
+        $dimO = ['site' => 's.name', 'project' => "COALESCE(pj.code, '—')", 'cost_center' => "COALESCE(cc.code, '—')", 'category' => 'r.category',
+            'equipment' => "COALESCE(CONCAT(eq.code, ' – ', eq.name), '—')"][$group];
         $sql = "(SELECT z.label, SUM(z.requested) AS requested, SUM(z.approved) AS approved, SUM(z.engaged) AS engaged, SUM(z.paid) AS paid,
                         GREATEST(0, SUM(z.engaged) - SUM(z.paid)) AS remaining, SUM(z.advances) AS advances
                    FROM (
@@ -542,6 +556,7 @@ final class FinanceRepository extends Repository
                           JOIN sites s ON s.id = p.site_id
                           LEFT JOIN projects pj ON pj.id = p.project_id
                           LEFT JOIN cost_centers cc ON cc.id = p.cost_center_id
+                          LEFT JOIN equipment eq ON eq.id = p.equipment_id
                          WHERE $scopeP$siteP GROUP BY label
                         UNION ALL
                         SELECT $dimO AS label, 0, 0, SUM(" . self::ORDER_ENGAGED . "), 0, 0
@@ -550,6 +565,7 @@ final class FinanceRepository extends Repository
                           JOIN sites s ON s.id = o.site_id
                           LEFT JOIN projects pj ON pj.id = r.project_id
                           LEFT JOIN cost_centers cc ON cc.id = r.cost_center_id
+                          LEFT JOIN equipment eq ON eq.id = r.equipment_id
                          WHERE o.status <> 'cancelled' AND o.ordered_at BETWEEN $f AND $t AND $scopeO$siteO GROUP BY label
                    ) z GROUP BY z.label
                    HAVING SUM(z.requested) + SUM(z.approved) + SUM(z.engaged) + SUM(z.paid) + SUM(z.advances) > 0) x";

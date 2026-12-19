@@ -1,7 +1,7 @@
 <?php
 /**
  * Délais d'approvisionnement et indicateurs de risque (KRI).
- * @var int|null $siteId  @var array $sites  @var array $kpis  @var array $lateOrders  @var array $stockouts  @var array $suppliers  @var array $partDelays
+ * @var int|null $siteId  @var array $sites  @var array $kpis  @var array $lateOrders  @var array $stockouts  @var array $suppliers  @var array $partDelays  @var array $controls
  */
 $days = static fn (mixed $v): string => $v === null ? '—' : t('risk.days', ['n' => format_number((float) $v, fmod((float) $v, 1.0) == 0.0 ? 0 : 1)]);
 $pct = static fn (mixed $v): string => $v === null ? '—' : format_number((float) $v, 1) . ' %';
@@ -37,6 +37,28 @@ $report = ['title' => t('risk.stockouts'), 'subtitle' => t('risk.subtitle'),
     <div class="kpi"><div class="kpi__label"><?= e(t('risk.kpi_on_time')) ?></div><div class="kpi__value"><?= e($pct($kpis['on_time_rate'])) ?></div></div>
     <div class="kpi<?= $kpis['stale_edb'] > 0 ? ' kpi--warn' : '' ?>"><div class="kpi__label"><?= e(t('risk.kpi_stale')) ?></div><div class="kpi__value"><a href="<?= e(url('/edb', ['status' => 'approved'])) ?>"><?= e((string) $kpis['stale_edb']) ?></a></div></div>
 </div>
+
+<section class="card" id="controls">
+    <div class="card__title"><h2><?= e(t('risk.controls')) ?></h2></div>
+    <p class="muted small"><?= e(t('risk.controls_hint')) ?></p>
+    <div class="kpis kpis--compact">
+        <div class="kpi<?= $controls['documents'] > 0 ? ' kpi--warn' : '' ?>"><div class="kpi__label"><?= e(t('risk.kri_documents')) ?></div>
+            <div class="kpi__value"><a href="<?= e(url('/documents', ['state' => 'expired'])) ?>"><?= e((string) $controls['documents']) ?></a></div></div>
+        <?php if ($controls['duplicates'] !== null): ?>
+            <?php $vatLink = url('/finance/vat/anomalies', ['from' => $controls['from'], 'to' => $controls['to']]); ?>
+            <div class="kpi<?= $controls['duplicates'] > 0 ? ' kpi--warn' : '' ?>"><div class="kpi__label"><?= e(t('risk.kri_duplicates')) ?></div>
+                <div class="kpi__value"><a href="<?= e($vatLink) ?>"><?= e((string) $controls['duplicates']) ?></a></div><div class="kpi__hint"><?= e(t('risk.kri_twelve_months')) ?></div></div>
+            <div class="kpi<?= $controls['fiscal'] > 0 ? ' kpi--warn' : '' ?>"><div class="kpi__label"><?= e(t('risk.kri_fiscal')) ?></div>
+                <div class="kpi__value"><a href="<?= e($vatLink) ?>"><?= e((string) $controls['fiscal']) ?></a></div><div class="kpi__hint"><?= e(t('risk.kri_twelve_months')) ?></div></div>
+        <?php endif; ?>
+        <?php if ($controls['denied'] !== null): ?>
+            <div class="kpi<?= $controls['denied'] > 0 ? ' kpi--warn' : '' ?>"><div class="kpi__label"><?= e(t('risk.kri_denied')) ?></div>
+                <div class="kpi__value"><a href="<?= e(url('/activity', ['action' => 'access_denied'])) ?>"><?= e((string) $controls['denied']) ?></a></div>
+                <div class="kpi__hint"><?= e(t('risk.kri_failed', ['count' => $controls['failed']])) ?></div></div>
+        <?php endif; ?>
+        <div class="kpi"><div class="kpi__label"><?= e(t('risk.kri_sync')) ?></div><div class="kpi__value">—</div><div class="kpi__hint"><?= e(t('risk.kri_sync_hint')) ?></div></div>
+    </div>
+</section>
 
 <section class="card" id="stockouts">
     <div class="card__title"><h2><?= e(t('risk.stockouts')) ?></h2><div><?= $view->partial('finance/vat/_export', ['id' => 'risk-stockouts-export', 'report' => $report]) ?></div></div>

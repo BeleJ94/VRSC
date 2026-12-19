@@ -77,10 +77,14 @@ final class FinanceController extends Controller
     {
         $status = $request->string('status');
         $status = in_array($status, FinanceRepository::STATUSES, true) ? $status : null;
+        // Filtre par engin (lien depuis la fiche de l'engin) : l'engin doit être visible dans le périmètre.
+        $equipment = $request->int('equipment_id') !== null ? $this->finance->equipmentInScope((int) $request->int('equipment_id')) : null;
 
         return $this->render('finance/payments', [
             'title' => t('finance.payments'),
-            'payments' => $this->finance->payments(['status' => $status, 'site_id' => $this->siteFilter($request), 'to_justify' => $request->string('to_justify') === '1']),
+            'payments' => $this->finance->payments(['status' => $status, 'site_id' => $this->siteFilter($request), 'to_justify' => $request->string('to_justify') === '1',
+                'equipment_id' => $equipment['id'] ?? null]),
+            'equipment' => $equipment,
             'status' => $status,
             'toJustify' => $request->string('to_justify') === '1',
             'canRequest' => $this->user()->can('finance.request'),

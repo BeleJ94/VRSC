@@ -8,7 +8,7 @@ use App\Repositories\FinanceRepository;
 
 $columnLabels = ['requested' => 'finance.col_requested', 'approved' => 'finance.col_approved', 'engaged' => 'finance.col_engaged',
     'paid' => 'finance.col_paid', 'remaining' => 'finance.col_remaining', 'advances' => 'finance.col_advances'];
-$groupLabels = ['site' => 'finance.group_site', 'project' => 'finance.group_project', 'cost_center' => 'finance.group_cost_center', 'category' => 'finance.group_category'];
+$groupLabels = ['site' => 'finance.group_site', 'project' => 'finance.group_project', 'cost_center' => 'finance.group_cost_center', 'category' => 'finance.group_category', 'equipment' => 'finance.group_equipment'];
 ?>
 <div class="page-header">
     <div class="page-title">
