@@ -38,6 +38,11 @@
         <div class="kpi__label"><?= e(t('stock_level.low')) ?></div>
         <div class="kpi__value"><?= e((int) ($summary['low_count'] ?? 0)) ?></div>
     </button>
+    <button type="button" class="kpi kpi--button<?= (int) ($summary['surplus_count'] ?? 0) > 0 ? ' kpi--warn' : '' ?>" data-set-filter="level" data-value="surplus">
+        <div class="kpi__label"><?= e(t('stock_level.surplus')) ?></div>
+        <div class="kpi__value"><?= e((int) ($summary['surplus_count'] ?? 0)) ?></div>
+        <div class="kpi__hint"><?= e(t('stock.kpi_surplus_hint', ['amount' => format_money($summary['surplus_value'] ?? 0)])) ?></div>
+    </button>
     <a class="kpi" href="<?= e(url('/stock/transfers', ['status' => 'shipped'])) ?>">
         <div class="kpi__label"><?= e(t('stock.kpi_transit')) ?></div>
         <div class="kpi__value"><?= e(format_qty($summary['in_transit'] ?? 0)) ?></div>

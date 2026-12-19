@@ -290,7 +290,9 @@
           { data: 'qty_close', title: t('js.stock.close'), className: 'dt-right', html: function (r) {
             var low = Number(r.min_quantity) > 0 && Number(r.qty_close) < Number(r.min_quantity);
             return '<strong' + (low ? ' class="overdue"' : '') + '>' + esc(num(r.qty_close)) + '</strong> ' + esc(r.unit)
-              + (Number(r.min_quantity) ? '<br><span class="muted">' + esc(t('js.min_short')) + ' ' + esc(num(r.min_quantity)) + '</span>' : '');
+              + (Number(r.min_quantity) ? '<br><span class="muted">' + esc(t('js.min_short')) + ' ' + esc(num(r.min_quantity)) + '</span>' : '')
+              + (Number(r.max_quantity) ? '<br><span class="muted">' + esc(t('js.max_short')) + ' ' + esc(num(r.max_quantity)) + '</span>' : '')
+              + (Number(r.surplus_qty) > 0 ? '<br><span class="badge badge--high">' + esc(t('js.stock.surplus')) + ' +' + esc(num(r.surplus_qty)) + '</span>' : '');
           }, text: function (r) { return num(r.qty_close); } },
           { data: 'in_transit', title: t('js.stock.in_transit'), className: 'dt-right', text: function (r) { return Number(r.in_transit) ? num(r.in_transit) : ''; } },
           { data: 'value_close', title: t('js.stock.value'), className: 'dt-right', html: function (r) {

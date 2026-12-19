@@ -96,6 +96,40 @@ final class StockLedgerTest extends DatabaseTestCase
         self::assertSame([400.0, 1], [(float) $summary['value_close'], (int) $summary['value_missing']]);
     }
 
+    /** Excédents (§ 3.2) : au-delà du seuil maximum du magasin ; sans maximum, au-delà de 3 fois le minimum ; comptés, valorisés, filtrables, consolidés. */
+    public function testSurplusUsesTheStoreMaximumAndIsCountedAndConsolidated(): void
+    {
+        $stock = $this->stock($this->keeperK);
+        $stock->move($this->part, $this->kolwezi, 'receipt', 50, 'BL S', null, null, ['unit_cost' => 10.0]);
+        $this->stock($this->keeperL)->move($this->part, $this->likasi, 'receipt', 50, 'BL S', null, null, ['unit_cost' => 10.0]);
+        $repo = $this->service($this->logistics, StockLedgerRepository::class);
+        $summary = fn (?int $site = null): array => $repo->statementSummary(date('Y-m-01'), date('Y-m-t'), $site);
+        self::assertSame(0, (int) $summary()['surplus_count'], 'Sans seuil, pas d\'excédent');
+
+        try {
+            $stock->updateSettings($this->part, ['site_id' => $this->kolwezi, 'min_quantity' => '20', 'max_quantity' => '10']);
+            self::fail('Maximum inférieur au minimum accepté');
+        } catch (ValidationException $e) {
+            self::assertArrayHasKey('max_quantity', $e->errors);
+        }
+        // Kolwezi : maximum 30 → excédent de 20. Likasi : pas de maximum, minimum 10 → plafond 30, excédent de 20.
+        $stock->updateSettings($this->part, ['site_id' => $this->kolwezi, 'min_quantity' => '5', 'max_quantity' => '30']);
+        $this->stock($this->keeperL)->updateSettings($this->part, ['site_id' => $this->likasi, 'min_quantity' => '10']);
+        $rows = $this->statement($this->logistics);
+        self::assertSame([20.0, 20.0], [(float) $rows['Site KOLWEZI']['surplus_qty'], (float) $rows['Site LIKASI']['surplus_qty']]);
+        self::assertSame([2, 400.0], [(int) $summary()['surplus_count'], (float) $summary()['surplus_value']]);
+        self::assertSame(1, (int) $summary($this->likasi)['surplus_count']);
+        self::assertSame(40.0, (float) $this->statement($this->logistics, true)['FLT-100']['surplus_qty'], 'Consolidé : somme des excédents des magasins');
+
+        // Le maximum relevé au niveau du stock : plus d'excédent à Kolwezi ; le filtre ne garde que Likasi.
+        $stock->updateSettings($this->part, ['site_id' => $this->kolwezi, 'min_quantity' => '5', 'max_quantity' => '50']);
+        [$from, $to] = StockPeriodService::bounds(date('Y-m'));
+        $dt = DataTableRequest::fromQuery(['length' => 200], StockLedgerRepository::SORTABLE, ['x.reference', 'ASC']);
+        self::assertSame(['Site LIKASI'], array_column($repo->statement($dt, $from, $to, ['level' => 'surplus'])['data'], 'site'));
+        $log = $this->row("SELECT before_data, after_data FROM activity_log WHERE action = 'stock_settings' ORDER BY id DESC LIMIT 1");
+        self::assertSame([30.0, 50.0], [(float) json_decode($log['before_data'], true)['max_quantity'], (float) json_decode($log['after_data'], true)['max_quantity']]);
+    }
+
     public function testManualMovementsAreNumberedAllocatedAndCannotAdjust(): void
     {
         $stock = $this->stock($this->keeperK);

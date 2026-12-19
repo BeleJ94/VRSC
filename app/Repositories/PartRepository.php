@@ -80,7 +80,7 @@ final class PartRepository extends Repository
 
         return $this->db->fetchAll(
             "SELECT s.id AS site_id, s.name AS site, COALESCE(ps.quantity, 0) AS quantity,
-                    COALESCE(ps.min_quantity, 0) AS min_quantity, ps.location, ps.avg_cost, COALESCE(ps.reserved, 0) AS reserved
+                    COALESCE(ps.min_quantity, 0) AS min_quantity, COALESCE(ps.max_quantity, 0) AS max_quantity, ps.location, ps.avg_cost, COALESCE(ps.reserved, 0) AS reserved
                FROM sites s
                LEFT JOIN part_stocks ps ON ps.site_id = s.id AND ps.part_id = :part
               WHERE $scopeSql AND s.is_active = 1
@@ -126,12 +126,12 @@ final class PartRepository extends Repository
         );
     }
 
-    public function setStockSettings(int $partId, int $siteId, float $minQuantity, ?string $location): void
+    public function setStockSettings(int $partId, int $siteId, float $minQuantity, ?string $location, float $maxQuantity = 0.0): void
     {
         $this->scope->assertAllows($siteId);
         $this->db->execute(
-            'UPDATE part_stocks SET min_quantity = :min, location = :loc WHERE part_id = :part AND site_id = :site',
-            ['min' => $minQuantity, 'loc' => $location, 'part' => $partId, 'site' => $siteId]
+            'UPDATE part_stocks SET min_quantity = :min, max_quantity = :max, location = :loc WHERE part_id = :part AND site_id = :site',
+            ['min' => $minQuantity, 'max' => $maxQuantity, 'loc' => $location, 'part' => $partId, 'site' => $siteId]
         );
     }
 

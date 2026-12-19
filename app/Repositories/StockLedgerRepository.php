@@ -37,6 +37,8 @@ final class StockLedgerRepository extends Repository
     ];
 
     public const LEVELS = ['out', 'low', 'surplus'];
+    /** Sans seuil maximum défini, un stock est en excédent au-delà de ce multiple du seuil minimum. */
+    public const SURPLUS_FACTOR = 3;
 
     /**
      * Fiche de magasin sur [$from, $to] : une ligne par article et par site, ou par article tous sites confondus
@@ -56,7 +58,7 @@ final class StockLedgerRepository extends Repository
         $levelSql = [
             'out' => 'x.qty_close <= 0',
             'low' => 'x.qty_close > 0 AND x.min_quantity > 0 AND x.qty_close < x.min_quantity',
-            'surplus' => 'x.min_quantity > 0 AND x.qty_close > x.min_quantity * 3',
+            'surplus' => 'x.surplus_qty > 0',
         ];
         if (isset($levelSql[$filters['level'] ?? ''])) {
             $where[] = $levelSql[$filters['level']];
@@ -81,6 +83,8 @@ final class StockLedgerRepository extends Repository
                     COALESCE(SUM(x.qty_close > 0 AND x.value_close IS NULL), 0) AS value_missing,
                     COALESCE(SUM(x.qty_close <= 0), 0) AS out_count,
                     COALESCE(SUM(x.qty_close > 0 AND x.min_quantity > 0 AND x.qty_close < x.min_quantity), 0) AS low_count,
+                    COALESCE(SUM(x.surplus_qty > 0), 0) AS surplus_count,
+                    COALESCE(SUM(x.surplus_qty * x.unit_cost), 0) AS surplus_value,
                     COALESCE(SUM(x.in_transit), 0) AS in_transit
                FROM $source WHERE $where",
             $params
@@ -99,8 +103,11 @@ final class StockLedgerRepository extends Repository
         [$transitSql, $transitParams] = $this->scope->clause('t.to_site_id', 'tscope');
         $params += $transitParams + ['from1' => $from, 'from2' => $from, 'to1' => $to, 'to2' => $to, 'period' => substr($to, 0, 7)];
         $sum = static fn (string $types, string $sign = ''): string => "{$sign}COALESCE(SUM(CASE WHEN m.moved_on <= :to1 AND m.type IN ($types) THEN m.delta END), 0)";
+        // Excédent : au-delà du seuil maximum du magasin ; sans seuil maximum, au-delà de SURPLUS_FACTOR fois le seuil minimum.
+        $ceiling = 'CASE WHEN ps.max_quantity > 0 THEN ps.max_quantity WHEN ps.min_quantity > 0 THEN ps.min_quantity * ' . self::SURPLUS_FACTOR . ' END';
         $rows = "SELECT p.id, p.reference, p.name, p.unit, p.part_type, s.id AS site_id, s.name AS site,
-                        ps.min_quantity, ps.location, ps.reserved,
+                        ps.min_quantity, ps.max_quantity, ps.location, ps.reserved,
+                        GREATEST(0, COALESCE(ps.quantity - COALESCE(mv.after_delta, 0) - ($ceiling), 0)) AS surplus_qty,
                         ps.quantity - COALESCE(mv.after_delta, 0) AS qty_close,
                         ps.quantity - COALESCE(mv.after_delta, 0) - COALESCE(mv.period_delta, 0) AS qty_open,
                         COALESCE(mv.receipts, 0) AS receipts, COALESCE(mv.returns, 0) AS returns, COALESCE(mv.issues, 0) AS issues,
@@ -136,7 +143,7 @@ final class StockLedgerRepository extends Repository
             return ["($rows) x", $params + []] ;
         }
         $sql = "(SELECT r.id, r.reference, r.name, r.unit, r.part_type, 0 AS site_id, CONCAT(COUNT(*), '') AS site,
-                        SUM(r.min_quantity) AS min_quantity, NULL AS location, SUM(r.reserved) AS reserved,
+                        SUM(r.min_quantity) AS min_quantity, SUM(r.max_quantity) AS max_quantity, SUM(r.surplus_qty) AS surplus_qty, NULL AS location, SUM(r.reserved) AS reserved,
                         SUM(r.qty_close) AS qty_close, SUM(r.qty_open) AS qty_open, SUM(r.receipts) AS receipts, SUM(r.returns) AS returns,
                         SUM(r.issues) AS issues, SUM(r.transfers) AS transfers, SUM(r.adjustments) AS adjustments,
                         SUM(r.in_transit) AS in_transit,

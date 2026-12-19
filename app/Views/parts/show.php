@@ -25,7 +25,7 @@ $typeIcons = ['part' => 'cog', 'tyre' => 'circle-dot', 'lubricant' => 'droplet',
     <section class="card">
         <div class="card__title"><h2><?= e(t('parts.stock_by_site')) ?></h2></div>
         <div class="table-wrap"><table class="table">
-            <thead><tr><th><?= e(t('fields.site_id')) ?></th><th class="num"><?= e(t('fields.quantity')) ?></th><th class="num"><?= e(t('fields.min_quantity')) ?></th><th><?= e(t('fields.location')) ?></th><?php if ($currentUser->can('stock.move')): ?><th></th><?php endif; ?></tr></thead>
+            <thead><tr><th><?= e(t('fields.site_id')) ?></th><th class="num"><?= e(t('fields.quantity')) ?></th><th class="num"><?= e(t('fields.min_quantity')) ?></th><th class="num"><?= e(t('fields.max_quantity')) ?></th><th><?= e(t('fields.location')) ?></th><?php if ($currentUser->can('stock.move')): ?><th></th><?php endif; ?></tr></thead>
             <tbody>
             <?php foreach ($stocks as $s): ?>
                 <?php $low = (float) $s['min_quantity'] > 0 && (float) $s['quantity'] < (float) $s['min_quantity']; ?>
@@ -33,6 +33,7 @@ $typeIcons = ['part' => 'cog', 'tyre' => 'circle-dot', 'lubricant' => 'droplet',
                     <td><?= e($s['site']) ?></td>
                     <td class="num<?= $low ? ' overdue' : '' ?>"><?= e(format_qty($s['quantity'])) ?> <?= e($part['unit']) ?><?= $low ? ' <span class="sr-only">' . e(t('parts.below_min')) . '</span>' : '' ?></td>
                     <td class="num"><?= e(format_qty($s['min_quantity'])) ?></td>
+                    <td class="num"><?= (float) $s['max_quantity'] > 0 ? e(format_qty($s['max_quantity'])) : '—' ?><?php if ((float) $s['max_quantity'] > 0 && (float) $s['quantity'] > (float) $s['max_quantity']): ?><br><span class="badge badge--high"><?= e(t('stock_level.surplus')) ?></span><?php endif; ?></td>
                     <td><?= e($s['location'] ?? '') ?>
                         <?php if ((float) $s['reserved'] > 0): ?><br><span class="muted small"><?= e(t('stock.reserved_short', ['qty' => format_qty($s['reserved'])])) ?></span><?php endif; ?>
                         <?php if ($s['avg_cost'] !== null): ?><br><span class="muted small"><?= e(t('stock.avg_cost', ['cost' => format_money($s['avg_cost'])])) ?></span><?php endif; ?>
@@ -110,6 +111,11 @@ $typeIcons = ['part' => 'cog', 'tyre' => 'circle-dot', 'lubricant' => 'droplet',
                                     <div class="field">
                                         <label for="st-min-<?= e($s['site_id']) ?>"><?= e(t('fields.min_quantity')) ?></label>
                                         <input id="st-min-<?= e($s['site_id']) ?>" name="min_quantity" type="number" min="0" step="0.01" class="input" value="<?= e((float) $s['min_quantity']) ?>" required>
+                                    </div>
+                                    <div class="field">
+                                        <label for="st-max-<?= e($s['site_id']) ?>"><?= e(t('fields.max_quantity')) ?></label>
+                                        <input id="st-max-<?= e($s['site_id']) ?>" name="max_quantity" type="number" min="0" step="0.01" class="input" value="<?= e((float) $s['max_quantity']) ?>">
+                                        <span class="muted small"><?= e(t('stock.max_hint', ['factor' => \App\Repositories\StockLedgerRepository::SURPLUS_FACTOR])) ?></span>
                                     </div>
                                     <div class="field">
                                         <label for="st-loc-<?= e($s['site_id']) ?>"><?= e(t('fields.location')) ?></label>

@@ -200,18 +200,23 @@ final class StockService
         $data = Validator::validate($input, [
             'site_id' => 'required|int',
             'min_quantity' => 'required|numeric|min:0|max:1000000',
+            'max_quantity' => 'numeric|min:0|max:1000000',
             'location' => 'string|max:60',
         ]);
+        $data['max_quantity'] = (float) ($data['max_quantity'] ?? 0);
+        if ($data['max_quantity'] > 0 && $data['max_quantity'] < $data['min_quantity']) {
+            throw Validator::fail('max_quantity', 'max_below_min');
+        }
         $this->db->transaction(function () use ($partId, $data): void {
             $stock = $this->parts->lockStock($partId, $data['site_id']);
-            $this->parts->setStockSettings($partId, $data['site_id'], $data['min_quantity'], $data['location']);
+            $this->parts->setStockSettings($partId, $data['site_id'], $data['min_quantity'], $data['location'], $data['max_quantity']);
             $this->logger->log(
                 'stock_settings',
                 'part',
                 $partId,
                 $data['site_id'],
-                ['min_quantity' => $stock['min_quantity'], 'location' => $stock['location']],
-                ['min_quantity' => $data['min_quantity'], 'location' => $data['location']],
+                ['min_quantity' => $stock['min_quantity'], 'max_quantity' => $stock['max_quantity'] ?? 0, 'location' => $stock['location']],
+                ['min_quantity' => $data['min_quantity'], 'max_quantity' => $data['max_quantity'], 'location' => $data['location']],
             );
         });
     }
