@@ -26,7 +26,117 @@
     if (window.lucide) window.lucide.createIcons();
   }
 
+  // ---------------------------------------------------------------- Exports : indicateur de génération et aperçu PDF
+  var busyEl = null;
+  var busyTimer = null;
+
+  /** Voile « Préparation du document… » affiché pendant le chargement des données et la mise en page. */
+  function exportBusy(kind) {
+    var esc = Core.escapeHtml;
+    if (!busyEl) {
+      busyEl = document.createElement('div');
+      busyEl.className = 'export-busy';
+      busyEl.setAttribute('role', 'status');
+      busyEl.setAttribute('aria-live', 'polite');
+      document.body.appendChild(busyEl);
+    }
+    busyEl.innerHTML = '<div class="export-busy__card"><div class="export-busy__ring" aria-hidden="true"></div>'
+      + '<div class="export-busy__text"><strong>' + esc(t(kind === 'excel' ? 'js.export_busy.excel' : 'js.export_busy.pdf')) + '</strong>'
+      + '<span>' + esc(t('js.export_busy.hint')) + '</span></div>'
+      + '<div class="export-busy__bar" aria-hidden="true"><i></i></div></div>';
+    busyEl.hidden = false;
+    clearTimeout(busyTimer);
+    // Garde-fou : jamais de voile bloqué si une génération échoue sans erreur.
+    busyTimer = setTimeout(exportDone, 90000);
+  }
+
+  function exportDone() {
+    clearTimeout(busyTimer);
+    if (busyEl) busyEl.hidden = true;
+  }
+
+  /** Aperçu d'un PDF dans une fenêtre : téléchargement ou impression ensuite, rien n'est enregistré avant. */
+  function previewPdf(blobPromise, filename, title) {
+    return Promise.resolve(blobPromise).then(function (blob) {
+      exportDone();
+      var url = URL.createObjectURL(blob);
+      var esc = Core.escapeHtml;
+      return Swal.fire({
+        title: title || filename,
+        html: '<iframe class="pdf-preview" src="' + esc(url) + '#view=FitH" title="' + esc(filename) + '"></iframe>'
+          + '<p class="pdf-preview__file"><i data-lucide="file-text"></i>' + esc(filename) + ' · ' + esc(Core.formatNumber(Math.max(1, Math.round(blob.size / 1024)), locale)) + ' Ko</p>',
+        width: 'min(1100px, 96vw)',
+        customClass: { popup: 'pdf-preview-popup', actions: 'confirm-actions', confirmButton: 'btn btn--primary', denyButton: 'btn', cancelButton: 'btn btn--ghost' },
+        buttonsStyling: false,
+        showDenyButton: true,
+        showCancelButton: true,
+        showCloseButton: true,
+        confirmButtonText: '<i data-lucide="download"></i>' + esc(t('js.wo_preview.download')),
+        denyButtonText: '<i data-lucide="printer"></i>' + esc(t('js.wo_preview.print')),
+        cancelButtonText: esc(t('js.wo_preview.close')),
+        reverseButtons: true,
+        didOpen: icons,
+        // Impression sans fermer l'aperçu.
+        preDeny: function () {
+          var frame = Swal.getHtmlContainer().querySelector('iframe');
+          try { frame.contentWindow.focus(); frame.contentWindow.print(); } catch (e) { window.open(url, '_blank'); }
+          return false;
+        },
+        willClose: function () { setTimeout(function () { URL.revokeObjectURL(url); }, 1000); }
+      }).then(function (res) {
+        if (!res.isConfirmed) return;
+        var a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+      });
+    });
+  }
+  Exporter.setPdfPresenter(previewPdf);
+  Exporter.setSavedListener(exportDone);
+
+  /** Filtres renseignés d'un ou plusieurs formulaires : [{label, value}] (valeur affichée, pas le code). */
+  function collectFilters($forms) {
+    var list = [];
+    $forms.find('select, input, textarea').each(function () {
+      if (this.type === 'hidden' || this.type === 'submit' || this.type === 'button' || this.disabled || !this.name || this.name === '_csrf') return;
+      if ((this.type === 'checkbox' || this.type === 'radio') && !this.checked) return;
+      if (!this.value) return;
+      var value = this.tagName === 'SELECT' ? clean(this.options[this.selectedIndex].textContent) : (this.type === 'checkbox' ? t('js.yes') : this.value);
+      if (this.type === 'date') value = Core.formatDate(this.value, locale);
+      var label = fieldLabel(this);
+      if (label && value) list.push({ label: label, value: value });
+    });
+    return list;
+  }
+
+  /** Contexte commun des exports de listes : libellés des feuilles, auteur, date, mention de confidentialité. */
+  function exportMeta() {
+    var now = new Date();
+    return {
+      locale: locale,
+      // ExcelJS écrit les dates en UTC : on décale pour afficher l'heure locale dans le classeur.
+      date: new Date(now.getTime() - now.getTimezoneOffset() * 60000),
+      author: config.user ? t('js.drill.by', { name: config.user }) : '',
+      authorName: config.user || '',
+      dateText: Core.formatDate(new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10), locale)
+        + ' ' + ('0' + now.getHours()).slice(-2) + ':' + ('0' + now.getMinutes()).slice(-2),
+      countLabel: t('js.drill.rows'), totalLabel: t('js.drill.total'), confidential: t('js.drill.confidential'),
+      labels: {
+        summary: t('js.xl.summary'), details: t('js.xl.details'), context: t('js.xl.context'), generated: t('js.xl.generated'),
+        author: t('js.xl.author'), filters: t('js.xl.filters'), source: t('js.xl.source'), keyFigures: t('js.xl.key_figures'),
+        rows: t('js.drill.rows'), breakdown: t('js.xl.breakdown'), count: t('js.xl.count'), share: t('js.xl.share'),
+        total: t('js.drill.total'), seeDetails: t('js.xl.see_details'), filtersApplied: t('js.pdf.filters_applied'), noFilter: t('js.pdf.no_filter'),
+        edition: t('js.pdf.edition'), page: t('js.pdf.page'), endOfDocument: t('js.pdf.end'), rowsLower: t('js.pdf.rows'), filterPrefix: t('js.pdf.filter'), kicker: t('js.pdf.kicker')
+      }
+    };
+  }
+
   function alertError(message) {
+    exportDone();
     return Swal.fire({ icon: 'error', title: t('js.error'), text: message || t('js.error_generic'), confirmButtonColor: '#1F4E79' });
   }
 
@@ -54,6 +164,7 @@
   }
 
   function loadPdfMake() {
+    exportBusy('pdf');
     return loadScript(config.assets.pdfmake).then(function () { return loadScript(config.assets.vfs); })
       // Logo VRSC chargé avec pdfmake : il figure en tête de tous les PDF générés.
       .then(function () { return Promise.resolve(loadLogo()).then(function (svg) { if (svg) Exporter.setLogo(svg); }); })
@@ -587,15 +698,13 @@
     var name = this.dataset.exportTable;
     if (!tables[name] || !definitions[name]) return;
     var $table = $('table[data-table="' + name + '"]');
-    var context;
-    // État chiffré : mise en page avec ligne de total, période et filtres rappelés en tête.
-    if ($table.is('[data-export-statement]')) {
-      var filters = [];
-      $('form[data-filters-for="' + name + '"] [data-filter]').each(function () {
-        if (this.value) filters.push(fieldLabel(this) + ' : ' + (this.tagName === 'SELECT' ? clean(this.options[this.selectedIndex].textContent) : this.value));
-      });
-      context = { executive: true, cards: false, filters: filters.join(' · ') };
-    }
+    // Filtres du formulaire et recherche du tableau : rappelés en tête du document.
+    var filterList = collectFilters($('form[data-filters-for="' + name + '"]'));
+    var search = tables[name].search();
+    if (search) filterList.push({ label: t('js.pdf.search'), value: search });
+    var context = { filterList: filterList, filters: filterList.map(function (x) { return x.label + ' : ' + x.value; }).join(' · ') };
+    // État chiffré : la ligne de total suffit, pas de cartes de synthèse.
+    if ($table.is('[data-export-statement]')) context.cards = false;
     exportTable(tables[name], definitions[name], $table.data('source'), this.dataset.exportTitle, this.dataset.export, this, context);
   });
 
@@ -604,16 +713,24 @@
     var button = this;
     var src = readJson(button.getAttribute('data-export-source'));
     var isMoney = function (c) { return src.types[c] === 'money'; };
+    var isNum = function (c, v) { return src.types[c] === 'num' && v !== null && v !== '' && isFinite(Number(v)); };
     var data = {
       headers: src.headers,
-      body: src.rows.map(function (r) { return r.map(function (v, c) { return v === null ? '' : isMoney(c) ? Core.formatMoney(v, locale) : String(v); }); }),
-      cells: src.rows.map(function (r) { return r.map(function (v, c) { return isMoney(c) ? Tables.cellValue({ data: 'v', xl: { type: 'money' } }, { v: v }, locale) : null; }); }),
-      numeric: src.types.map(function (x) { return x === 'money'; }), types: src.types.map(function (x) { return x === 'money' ? x : null; }),
+      body: src.rows.map(function (r) { return r.map(function (v, c) { return v === null ? '' : isMoney(c) ? Core.formatMoney(v, locale) : isNum(c, v) ? Core.formatNumber(Number(v), locale) : String(v); }); }),
+      cells: src.rows.map(function (r) { return r.map(function (v, c) {
+        if (isMoney(c)) return Tables.cellValue({ data: 'v', xl: { type: 'money' } }, { v: v }, locale);
+        if (src.types[c] === 'num') return isNum(c, v) ? { v: Number(v), fmt: Math.round(Number(v)) === Number(v) ? '#,##0' : '#,##0.0#' } : { v: null, fmt: null };
+        return null;
+      }); }),
+      numeric: src.types.map(function (x) { return x === 'money' || x === 'num'; }), types: src.types.map(function (x) { return x === 'money' ? x : (x === 'num' ? 'dec' : null); }),
       totals: src.headers.map(function () { return null; }), totalsText: src.headers.map(function () { return null; })
     };
-    var meta = { executive: true, cards: false, subtitle: src.subtitle, filters: '', count: src.rows.length, countLabel: t('js.drill.rows'), totalLabel: t('js.drill.total'), confidential: t('js.drill.confidential') };
+    var staticFilters = collectFilters($('main form.filters, .page-header form.filters'));
+    var meta = $.extend(exportMeta(), { executive: true, cards: false, subtitle: src.subtitle, filterList: staticFilters,
+      filters: staticFilters.map(function (x) { return x.label + ' : ' + x.value; }).join(' · '), count: src.rows.length });
     button.disabled = true;
     var kind = button.getAttribute('data-static-export');
+    exportBusy(kind);
     var job = Promise.resolve(declareExport(src.title, kind)).then(function () { return kind === 'excel'
       ? loadExcelJs().then(function (ExcelJS) { return Exporter.exportExcel(ExcelJS, src.title, data, meta); })
       : Promise.resolve(loadLogo()).then(function (svg) { meta.logo = svg; return loadPdfMake(); }).then(function (pdfMake) { Exporter.exportPdf(pdfMake, src.title, data, meta); }); });
@@ -650,6 +767,7 @@
   var excelLogoReady = null;
   /** Charge ExcelJS et le logo VRSC (couleur et blanc) en PNG : il figure en tête de tous les classeurs. */
   function loadExcelJs() {
+    exportBusy('excel');
     if (!excelLogoReady) {
       var whiteUrl = config.assets.logo ? config.assets.logo.replace('logo-vrsc.svg', 'logo-vrsc-white.svg') : null;
       var white = whiteUrl ? $.get(whiteUrl, null, null, 'text').then(null, function () { return $.Deferred().resolve(null).promise(); }) : null;
@@ -667,32 +785,26 @@
     return $.post(config.base + '/exports', { title: title, format: kind });
   }
   window.PM.declareExport = declareExport;
+  window.PM.exportDone = exportDone;
 
   function exportTable(table, def, source, title, kind, button, context) {
     var params = $.extend(table.ajax.params(), { start: 0, length: -1, draw: 0, format: kind, export_title: title });
     button.disabled = true;
+    exportBusy(kind);
 
     $.getJSON(source, params)
       .then(function (json) {
         // Colonnes d'interface (cases de sélection…) exclues des exports.
         var data = Exporter.tableData(def.columns.filter(function (c) { return c.export !== false; }), json.data || [], locale);
-        var meta = { subtitle: t('js.export_meta', { count: json.recordsFiltered, date: Core.formatDate(new Date().toISOString().slice(0, 10), locale) }) };
+        var meta = $.extend(exportMeta(), { subtitle: t('js.export_meta', { count: json.recordsFiltered, date: Core.formatDate(exportMeta().date.toISOString().slice(0, 10), locale) }), count: json.recordsFiltered });
         if (json.recordsFiltered > json.data.length) {
           meta.subtitle += ' — ' + t('js.export_truncated', { count: json.data.length });
         }
-        if (context) {
-          $.extend(meta, context, { count: json.recordsFiltered, countLabel: t('js.drill.rows'), totalLabel: t('js.drill.total'), confidential: t('js.drill.confidential') });
-          if (kind === 'pdf') {
-            return loadLogo().then(function (svg) {
-              meta.logo = svg;
-              return loadPdfMake().then(function (pdfMake) { Exporter.exportPdf(pdfMake, title, data, meta); });
-            });
-          }
-        }
+        if (context) $.extend(meta, context);
         if (kind === 'excel') {
           return loadExcelJs().then(function (ExcelJS) { return Exporter.exportExcel(ExcelJS, title, data, meta); });
         }
-        return loadPdfMake().then(function (pdfMake) { Exporter.exportPdf(pdfMake, title, data, meta); });
+        return loadPdfMake().then(function (pdfMake) { return Exporter.exportPdf(pdfMake, title, data, meta); });
       })
       .fail(ajaxError)
       .catch(function () { alertError(); })
@@ -1161,7 +1273,7 @@
     var button = this;
     var kind = button.getAttribute('data-eq-report');
     button.disabled = true;
-    Swal.fire({ title: t('js.eq_report.preparing'), allowOutsideClick: false, showConfirmButton: false, customClass: { popup: 'confirm-popup' }, didOpen: function () { Swal.showLoading(); } });
+    exportBusy(kind);
     declareExport($('.eq-hero h1').text().trim() || document.title, kind).then(function () { return $.getJSON(button.getAttribute('data-url')); })
       .then(function (payload) {
         if (kind === 'excel') {
@@ -1171,7 +1283,7 @@
           return loadPdfMake().then(function (pdfMake) { Exporter.exportEquipmentReportPdf(pdfMake, payload, logo, locale); });
         });
       })
-      .then(function () { Swal.close(); }, function () { Swal.close(); alertError(); })
+      .then(null, function () { alertError(); })
       .always(function () { button.disabled = false; });
   });
 
@@ -1193,50 +1305,14 @@
     }).catch(function () { alertError(); });
   });
 
-  // Aperçu du bon de travail : PDF affiché dans une modale, puis téléchargement ou impression.
+  // Aperçu du bon de travail : même fenêtre d'aperçu que les autres PDF.
   $(document).on('click', '[data-wo-preview]', function () {
     var payload = readJson('wo-data');
-    var filename = Core.exportFileName(payload.wo.reference, 'pdf');
-    Swal.fire({ title: t('js.wo_preview.loading'), allowOutsideClick: false, didOpen: function () { Swal.showLoading(); } });
     loadPdfMake().then(function (pdfMake) {
-      return Exporter.pdfBlob(pdfMake, Exporter.workOrderDocDefinition(payload.wo, payload.parts, t, locale, payload.technicians));
-    }).then(function (blob) {
-      var url = URL.createObjectURL(blob);
-      Swal.fire({
-        title: t('js.wo_preview.title', { reference: payload.wo.reference }),
-        html: '<iframe class="pdf-preview" src="' + Core.escapeHtml(url) + '" title="' + Core.escapeHtml(filename) + '"></iframe>',
-        width: 'min(960px, 96vw)',
-        customClass: { popup: 'pdf-preview-popup', actions: 'confirm-actions', confirmButton: 'btn btn--primary', denyButton: 'btn', cancelButton: 'btn btn--ghost' },
-        buttonsStyling: false,
-        showDenyButton: true,
-        showCancelButton: true,
-        showCloseButton: true,
-        confirmButtonText: '<i data-lucide="download"></i>' + Core.escapeHtml(t('js.wo_preview.download')),
-        denyButtonText: '<i data-lucide="printer"></i>' + Core.escapeHtml(t('js.wo_preview.print')),
-        cancelButtonText: Core.escapeHtml(t('js.wo_preview.close')),
-        reverseButtons: true,
-        didOpen: icons,
-        // Impression sans fermer l'aperçu.
-        preDeny: function () {
-          var frame = Swal.getHtmlContainer().querySelector('iframe');
-          try { frame.contentWindow.focus(); frame.contentWindow.print(); } catch (e) { window.open(url, '_blank'); }
-          return false;
-        },
-        willClose: function () { setTimeout(function () { URL.revokeObjectURL(url); }, 1000); }
-      }).then(function (res) {
-        if (res.isConfirmed) {
-          var a = document.createElement('a');
-          a.href = URL.createObjectURL(blob);
-          a.download = filename;
-          document.body.appendChild(a);
-          a.click();
-          a.remove();
-          setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
-        }
-      });
+      return previewPdf(Exporter.pdfBlob(pdfMake, Exporter.workOrderDocDefinition(payload.wo, payload.parts, t, locale, payload.technicians)),
+        Core.exportFileName(payload.wo.reference, 'pdf'), t('js.wo_preview.title', { reference: payload.wo.reference }));
     }).catch(function () { alertError(); });
   });
-
   // ---------------------------------------------------------------- Sélecteur d'engin
   $('[data-equipment-picker]').each(function () {
     var $picker = $(this);

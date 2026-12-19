@@ -24,7 +24,7 @@
       .then(function (logo) {
         return window.PM.loadPdfMake().then(function (pdfMake) { window.PMExport.exportExecReport(pdfMake, payload, logo); });
       })
-      .catch(function () { if (window.Swal) window.Swal.fire({ icon: 'error', text: window.PM.t('js.error') }); })
+      .catch(function () { if (window.PM.exportDone) window.PM.exportDone(); if (window.Swal) window.Swal.fire({ icon: 'error', text: window.PM.t('js.error') }); })
       .then(function () { button.disabled = false; });
   });
 })();

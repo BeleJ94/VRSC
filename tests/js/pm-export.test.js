@@ -181,7 +181,20 @@ test('export exécutif : bandeau, cartes de synthèse, ligne de total, dates à 
   assert.match(table.body[3][6].text, /1\s300,00/);
   assert.equal(table.body[1][1].alignment, 'left', 'Date alignée à gauche');
   assert.equal(table.body[1][6].alignment, 'right', 'Montant aligné à droite');
-  assert.match(doc.footer(1, 3).columns[0].text, /Document interne/);
+  assert.match(doc.footer(1, 3).stack[1].columns[0].text, /Document interne/);
+  assert.equal(doc.footer(2, 3).stack[1].columns[2].text, 'Page 2 / 3');
+  assert.equal(doc.header(1), null, 'Première page : bandeau complet, pas de rappel');
+  assert.match(JSON.stringify(doc.header(2)), /Dépenses payées.*Kolwezi/, 'Pages suivantes : titre et filtres rappelés');
+
+  // Filtres détaillés : chacun affiché avec son libellé ; sans filtre, c'est dit explicitement.
+  const filtered = Exporter.executiveDocDefinition('Dépenses payées', data, { filterList: [{ label: 'Site', value: 'Kolwezi' }, { label: 'Recherche', value: 'gasoil' }],
+    dateText: '20/12/2026 02:10', authorName: 'P. Mukendi' });
+  const box = JSON.stringify(filtered.content[2]);
+  assert.match(box, /FILTRES APPLIQUÉS/);
+  assert.match(box, /Site : .*Kolwezi.*Recherche : .*gasoil/);
+  assert.match(box, /Édité le 20\/12\/2026 02:10 · P\. Mukendi/);
+  assert.match(JSON.stringify(Exporter.executiveDocDefinition('X', data, {}).content[2]), /Aucun filtre/);
+  assert.equal(filtered.info.subject, 'Site : Kolwezi · Recherche : gasoil');
   assert.equal(Exporter.pdfSafe({ svg: 'a b' }).svg, 'a b', 'Logo SVG non retouché');
 });
 
@@ -250,4 +263,84 @@ test('rapport de direction : une page A4 paysage, indicateurs, tableaux plafonn�
   assert.match(flat, /polyline/, 'Mini-courbes');
   // Sans logo : repli texte, aucun nœud SVG.
   assert.equal(Exporter.execReportDocDefinition(payload, null).content[0].columns[0].text, 'VRSC');
+});
+
+test('classeur d’export : feuille Résumé (contexte, chiffres clés, répartitions) puis feuille Détails typée', async () => {
+  const ExcelJS = require('../../public/assets/vendor/exceljs.min.js');
+  Core.setCurrency('$');
+  const defs = Tables.definitions(t, 'fr');
+  const rows = [];
+  for (let i = 1; i <= 8; i++) {
+    rows.push({ reference: 'DD-' + i, date: '2026-11-1' + i + ' 10:00:00', site: i % 2 ? 'Kolwezi' : 'Likasi', party: 'Fournisseur ' + i, kind: 'expense', category: 'fuel',
+      status: i < 7 ? 'paid' : 'approved', amount: String(100 * i) });
+  }
+  const data = Exporter.tableData(defs.drill_payments.columns, rows, 'fr');
+  const meta = { filters: 'Kolwezi', subtitle: '8 lignes', authorName: 'P. Mukendi', date: new Date(Date.UTC(2026, 11, 20, 9, 30)),
+    labels: { summary: 'Résumé', details: 'Détails', total: 'Total', breakdown: 'Répartition par' } };
+  const wb = Exporter.buildDetailedWorkbook(ExcelJS, 'Dépenses payées', data, meta);
+  assert.deepEqual(wb.worksheets.map((s) => s.name), ['Résumé', 'Détails']);
+
+  const flat = [];
+  wb.worksheets[0].eachRow((r) => flat.push(r.values.slice(1)));
+  const find = (label) => flat.find((r) => r[0] === label);
+  assert.equal(find('Lignes')[1], 8);
+  assert.equal(find('Filtres')[1], 'Kolwezi');
+  assert.equal(find('Auteur') === undefined && find('Par')[1], 'P. Mukendi');
+  const amount = data.headers[6];
+  assert.equal(find(amount)[1], 3600, 'Total du montant en chiffre clé');
+  assert.ok(find('Répartition par site'), 'Répartition par colonne peu variée');
+  assert.deepEqual(find('Kolwezi').slice(0, 4), ['Kolwezi', 4, 0.5, 1600]);
+  assert.deepEqual(find('Likasi').slice(0, 4), ['Likasi', 4, 0.5, 2000]);
+  assert.equal(flat.some((r) => String(r[0]).startsWith('Répartition par référence')), false, 'Pas de répartition sur une colonne à valeurs uniques');
+  assert.match(flat[flat.length - 1][0].hyperlink, /Détails/);
+
+  const detail = wb.worksheets[1];
+  assert.equal(detail.getRow(4).getCell(1).value, data.headers[0]);
+  assert.equal(detail.views[0].ySplit, 4);
+  assert.deepEqual(detail.autoFilter.from, { row: 4, column: 1 });
+  assert.equal(detail.getRow(5).getCell(7).value, 100);
+  assert.match(detail.getRow(5).getCell(7).numFmt, /#,##0\.00/);
+  assert.ok(detail.getRow(5).getCell(2).value instanceof Date, 'Date native');
+  assert.deepEqual(detail.getRow(13).getCell(7).value, { formula: 'SUBTOTAL(9,G5:G12)', result: 3600 });
+  assert.equal(detail.pageSetup.printTitlesRow, '4:4');
+  const buffer = await wb.xlsx.writeBuffer();
+  assert.ok(buffer.byteLength > 5000, 'Classeur écrit sans erreur');
+});
+
+test('colonnes sans type : montants, pourcentages et dates reconnus dans le texte, jamais les codes', () => {
+  Core.setCurrency('$');
+  assert.deepEqual(Exporter.inferCell('59 400,00 $', 'fr'), { type: 'money', v: 59400, fmt: '#,##0.00" $"' });
+  assert.deepEqual(Exporter.inferCell('1,250.50 $', 'en'), { type: 'money', v: 1250.5, fmt: '#,##0.00" $"' });
+  assert.deepEqual(Exporter.inferCell('46,7 %', 'fr'), { type: 'pct', v: 0.467, fmt: '0.0%' });
+  assert.equal(Exporter.inferCell('17/11/2026', 'fr').v.toISOString(), '2026-11-17T00:00:00.000Z');
+  assert.equal(Exporter.inferCell('31/02/2026', 'fr'), null, 'Date impossible');
+  for (const text of ['EDB-2026-00126', '2026', '00126', 'Kolwezi', '12 $ env.']) assert.equal(Exporter.inferCell(text, 'fr'), null, text);
+
+  const cols = [{ data: 'ref', title: 'N°' }, { data: 'amount', title: 'Estimation' }, { data: 'unit', title: 'Coût unitaire' }, { data: 'mixed', title: 'Divers' }];
+  const cell = (c, row) => row[c.data];
+  const original = Tables.cellText;
+  Tables.cellText = cell;
+  try {
+    const data = Exporter.tableData(cols, [{ ref: 'A', amount: '100,00 $', unit: '10,00 $', mixed: '5,00 $' }, { ref: 'B', amount: '', unit: '2,50 $', mixed: 'n/a' }], 'fr');
+    assert.deepEqual(data.types, [null, 'money', 'money', null]);
+    assert.deepEqual(data.totals, [null, 100, null, null], 'Un coût unitaire ne se totalise pas ; une colonne mixte reste du texte');
+    assert.deepEqual(data.cells[1][1], { v: null, fmt: null });
+    assert.equal(data.cells[0][3], null);
+  } finally { Tables.cellText = original; }
+});
+
+test('PDF : présenté en aperçu quand l’application fournit une fenêtre, téléchargé sinon', async () => {
+  const calls = [];
+  const pdfMake = { createPdf: (doc) => ({ download: (name) => calls.push(['download', name]), getBlob: (cb) => cb({ size: 10, doc }) }) };
+  const data = Exporter.tableData(columns, rows);
+  Exporter.exportPdf(pdfMake, 'Engins', data, {});
+  assert.equal(calls[0][0], 'download');
+  let shown = null;
+  Exporter.setPdfPresenter((blob, filename, title) => blob.then((b) => { shown = { size: b.size, filename, title }; }));
+  try {
+    await Exporter.exportPdf(pdfMake, 'Engins', data, {});
+    assert.equal(calls.length, 1, 'Plus de téléchargement direct');
+    assert.equal(shown.title, 'Engins');
+    assert.match(shown.filename, /^ethan-vrsc-engins-\d{8}\.pdf$/);
+  } finally { Exporter.setPdfPresenter(null); }
 });
