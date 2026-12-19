@@ -29,6 +29,28 @@ final class UserController extends Controller
         return $this->render('users/index', ['title' => t('nav.users'), 'roles' => Role::cases()]);
     }
 
+    /** Revue périodique des habilitations (cahier des charges § 2) : qui a quels droits, sur quels sites, et s'en sert-il encore. */
+    public function review(Request $request): Response
+    {
+        $flag = $request->string('flag');
+        $flag = in_array($flag, UserRepository::REVIEW_FLAGS, true) ? $flag : null;
+        $all = $this->users->review();
+        $counts = array_fill_keys(UserRepository::REVIEW_FLAGS, 0);
+        foreach ($all as $row) {
+            foreach ($row['flags'] as $f) {
+                $counts[$f]++;
+            }
+        }
+
+        return $this->render('users/review', [
+            'title' => t('users.review'),
+            'rows' => $flag === null ? $all : $this->users->review($flag),
+            'flag' => $flag,
+            'counts' => $counts,
+            'total' => count($all),
+        ]);
+    }
+
     public function data(Request $request): Response
     {
         $dt = DataTableRequest::fromQuery($request->query, UserRepository::SORTABLE, ['u.last_name', 'ASC']);

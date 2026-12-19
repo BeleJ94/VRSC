@@ -2,6 +2,7 @@
 <div class="page-header">
     <h1><?= e(t('nav.users')) ?></h1>
     <div class="page-header__actions">
+        <a class="btn" href="<?= e(url('/users/review')) ?>"><i data-lucide="shield-check"></i><?= e(t('users.review')) ?></a>
         <a class="btn btn--primary" href="<?= e(url('/users/create')) ?>"><i data-lucide="user-plus"></i><?= e(t('users.new')) ?></a>
     </div>
 </div>

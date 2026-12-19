@@ -300,7 +300,13 @@ final class PurchaseRequestTest extends DatabaseTestCase
         self::assertSame('partial', $row['display_status']);
         self::assertSame([10.0, 6.0, 4.0], [(float) $row['qty_requested'], (float) $row['qty_satisfied'], (float) $row['qty_remaining']], 'Quantités restantes exactes');
         self::assertSame([200.0, 200.0, 120.0, 80.0], [(float) $row['estimated_amount'], (float) $row['engaged_amount'], (float) $row['received_value'], (float) $row['remaining_amount']], 'Montants restants exacts');
-        self::assertSame('delivery', $row['stage']);
+        self::assertSame('reception', $row['stage'], 'Livraison partielle : reste à réceptionner');
+        // Un décaissement demandé et non payé sur l'EDB : blocage « attente de paiement ».
+        $this->db->execute("INSERT INTO payment_requests (reference, kind, site_id, request_id, beneficiary, amount, reason, status)
+            VALUES ('DD-T-1', 'advance', :s, :r, 'Fournisseur', 50, 'Acompte', 'approved')", ['s' => $this->value('SELECT site_id FROM purchase_requests WHERE id = :id', ['id' => $id]), 'r' => $id]);
+        self::assertSame('payment', $this->reportRow('open', $id)['stage']);
+        $this->db->execute("UPDATE payment_requests SET status = 'paid' WHERE reference = 'DD-T-1'");
+        self::assertSame('reception', $this->reportRow('open', $id)['stage']);
         self::assertNull($this->reportRow('executed', $id));
         self::assertSame(6.0, (float) $this->value('SELECT quantity FROM part_stocks WHERE part_id = :p', ['p' => $this->part]), 'Le refusé n\'entre pas en stock');
 

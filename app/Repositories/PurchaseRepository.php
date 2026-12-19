@@ -147,6 +147,8 @@ final class PurchaseRepository extends Repository
                         CASE WHEN y.status = 'approved' AND y.qty_satisfied > 0 THEN 'partial' ELSE y.status END AS display_status,
                         CASE y.status WHEN 'pending' THEN 0 WHEN 'returned' THEN 0 WHEN 'approved' THEN IF(y.qty_satisfied > 0, 2, 1) WHEN 'executed' THEN 3 ELSE 4 END AS status_rank,
                         CASE WHEN y.status <> 'approved' THEN NULL
+                             WHEN y.pending_payments > 0 THEN 'payment'
+                             WHEN y.qty_on_order > 0 AND y.qty_received_open > 0 THEN 'reception'
                              WHEN y.qty_on_order > 0 THEN 'delivery'
                              ELSE 'purchase' END AS stage,
                         CASE WHEN y.executed_at IS NOT NULL AND y.approved_at IS NOT NULL THEN DATEDIFF(y.executed_at, y.approved_at) END AS delay_days,
@@ -169,6 +171,9 @@ final class PurchaseRepository extends Repository
                              WHERE pay.request_id = r.id AND pay.status = 'paid' AND pay.paid_at <= $limit) AS paid_amount,
                            (SELECT COALESCE(SUM(ol.qty_ordered - ol.qty_received), 0) FROM purchase_order_lines ol JOIN purchase_orders o ON o.id = ol.order_id
                              WHERE o.request_id = r.id AND o.status IN ('issued', 'partially_received')) AS qty_on_order,
+                           (SELECT COALESCE(SUM(ol.qty_received), 0) FROM purchase_order_lines ol JOIN purchase_orders o ON o.id = ol.order_id
+                             WHERE o.request_id = r.id AND o.status IN ('issued', 'partially_received')) AS qty_received_open,
+                           (SELECT COUNT(*) FROM payment_requests pay WHERE pay.request_id = r.id AND pay.status IN ('pending', 'approved')) AS pending_payments,
                            (SELECT GROUP_CONCAT(o.reference ORDER BY o.id SEPARATOR ', ') FROM purchase_orders o
                              WHERE o.request_id = r.id AND o.status <> 'cancelled') AS orders,
                            (SELECT GROUP_CONCAT(DISTINCT f.document_ref ORDER BY f.id SEPARATOR ', ') FROM purchase_fulfilments f

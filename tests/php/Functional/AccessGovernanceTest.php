@@ -151,4 +151,39 @@ final class AccessGovernanceTest extends DatabaseTestCase
             self::assertSame(403, $this->get($user, $path)->status, $path);
         }
     }
+
+    /** Revue des habilitations : droits effectifs par compte, signalements, filtre, export ; la modification des droits garde l'avant / après. */
+    public function testAccessReviewListsEffectiveRightsAndFlags(): void
+    {
+        $never = $this->createUser('finance', [$this->site], false, 'jamais@test.local');
+        $dormant = $this->createUser('storekeeper', [$this->site], false, 'dormant@test.local');
+        $active = $this->createUser('buyer', [$this->site], false, 'actif@test.local');
+        $off = $this->createUser('cashier', [$this->site], false, 'parti@test.local');
+        $this->db->execute('UPDATE users SET can_export = 0');
+        $this->db->execute("UPDATE users SET last_login_at = DATE_SUB(NOW(), INTERVAL 120 DAY) WHERE id = :id", ['id' => $dormant]);
+        $this->db->execute('UPDATE users SET last_login_at = NOW(), can_export = 1 WHERE id = :id', ['id' => $active]);
+        $this->db->execute('UPDATE users SET is_active = 0 WHERE id = :id', ['id' => $off]);
+        $this->db->execute("INSERT INTO user_roles (user_id, role, site_id) VALUES (:u, 'storekeeper', :s)", ['u' => $active, 's' => $this->site]);
+
+        $rows = array_column($this->service($this->sysadmin, \App\Repositories\UserRepository::class)->review(), null, 'email');
+        self::assertSame(['never'], $rows['jamais@test.local']['flags']);
+        self::assertSame(['dormant'], $rows['dormant@test.local']['flags']);
+        self::assertSame(['export'], $rows['actif@test.local']['flags']);
+        self::assertSame(['inactive'], $rows['parti@test.local']['flags']);
+        self::assertSame('storekeeper@KOLWEZI', $rows['actif@test.local']['functions']);
+
+        $page = $this->get($this->sysadmin, '/users/review?flag=dormant');
+        self::assertSame(200, $page->status);
+        self::assertStringContainsString('dormant@test.local', $page->body);
+        self::assertStringNotContainsString('jamais@test.local', $page->body);
+        self::assertStringContainsString('users-review-export', $page->body);
+        self::assertSame(403, $this->get($never, '/users/review')->status);
+
+        // Modification des droits : le journal garde les sites et fonctions d'avant et d'après.
+        $this->service($this->createUser('admin'), UserService::class)->update($active, $this->account(['email' => 'actif@test.local', 'role' => 'buyer', 'all_sites' => '0',
+            'site_ids' => [$this->site], 'extra_roles' => []]));
+        $log = $this->db->fetchOne("SELECT before_data, after_data FROM activity_log WHERE entity_type = 'user' AND entity_id = :id AND action = 'update' ORDER BY id DESC LIMIT 1", ['id' => $active]);
+        self::assertSame([['role' => 'storekeeper', 'site_id' => $this->site]], json_decode($log['before_data'], true)['extra_roles']);
+        self::assertSame([], json_decode($log['after_data'], true)['extra_roles']);
+    }
 }

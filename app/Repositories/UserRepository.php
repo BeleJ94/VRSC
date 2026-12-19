@@ -55,6 +55,43 @@ final class UserRepository extends Repository
         );
     }
 
+    /** Sans connexion depuis ce nombre de jours, un compte actif est signalé « dormant » dans la revue. */
+    public const DORMANT_DAYS = 90;
+    public const REVIEW_FLAGS = ['never', 'dormant', 'inactive', 'export', 'delegated'];
+
+    /**
+     * Revue des habilitations : pour chaque compte visible, profil, sites, fonctions par site, délégations en cours,
+     * droit d'export, dernière connexion et signalements (jamais connecté, dormant, désactivé).
+     */
+    public function review(?string $flag = null): array
+    {
+        [$visSql, $params] = $this->visibility();
+        $rows = $this->db->fetchAll(
+            "SELECT u.id, CONCAT(u.first_name, ' ', u.last_name) AS name, u.email, u.role, u.all_sites, u.can_export, u.is_active, u.last_login_at, u.created_at,
+                    DATEDIFF(NOW(), u.last_login_at) AS days_since_login,
+                    (SELECT GROUP_CONCAT(s.code ORDER BY s.code SEPARATOR ', ') FROM user_sites us2 JOIN sites s ON s.id = us2.site_id WHERE us2.user_id = u.id) AS sites,
+                    (SELECT GROUP_CONCAT(CONCAT(ur.role, '@', COALESCE(s.code, '*')) ORDER BY ur.role, s.code SEPARATOR ', ')
+                       FROM user_roles ur LEFT JOIN sites s ON s.id = ur.site_id WHERE ur.user_id = u.id) AS functions,
+                    (SELECT GROUP_CONCAT(CONCAT(d.role, '@', COALESCE(s.code, '*'), ' → ', DATE_FORMAT(d.ends_on, '%d/%m/%Y')) ORDER BY d.ends_on SEPARATOR ', ')
+                       FROM delegations d LEFT JOIN sites s ON s.id = d.site_id
+                      WHERE d.to_user_id = u.id AND d.revoked_at IS NULL AND CURDATE() BETWEEN d.starts_on AND d.ends_on) AS delegations
+               FROM users u WHERE $visSql ORDER BY u.is_active DESC, u.last_name, u.first_name",
+            $params
+        );
+        foreach ($rows as &$r) {
+            $r['flags'] = array_values(array_filter([
+                !(int) $r['is_active'] ? 'inactive' : null,
+                (int) $r['is_active'] && $r['last_login_at'] === null ? 'never' : null,
+                (int) $r['is_active'] && $r['last_login_at'] !== null && (int) $r['days_since_login'] > self::DORMANT_DAYS ? 'dormant' : null,
+                (int) $r['can_export'] ? 'export' : null,
+                $r['delegations'] !== null ? 'delegated' : null,
+            ]));
+        }
+        unset($r);
+
+        return $flag === null ? $rows : array_values(array_filter($rows, static fn (array $r): bool => in_array($flag, $r['flags'], true)));
+    }
+
     public function find(int $id): ?array
     {
         [$visSql, $params] = $this->visibility();

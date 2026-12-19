@@ -348,6 +348,7 @@ return static function (Router $r): void {
 
     $r->get('/users', [UserController::class, 'index'], ['permission' => 'users.manage']);
     $r->get('/users/data', [UserController::class, 'data'], ['permission' => 'users.manage']);
+    $r->get('/users/review', [UserController::class, 'review'], ['permission' => 'users.manage']);
     $r->get('/users/create', [UserController::class, 'create'], ['permission' => 'users.manage']);
     $r->post('/users', [UserController::class, 'store'], ['permission' => 'users.manage']);
     $r->get('/users/{id}/edit', [UserController::class, 'edit'], ['permission' => 'users.manage']);
