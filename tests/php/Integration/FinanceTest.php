@@ -247,6 +247,41 @@ final class FinanceTest extends DatabaseTestCase
         $this->svc($this->finance, SupplierInvoiceService::class)->cancel($invoice, 'Erreur');
     }
 
+    /** Imputation à un engin : une dépense directe payée devient un coût de l'engin ; facture et avance reprennent l'engin de l'EDB sans compter deux fois. */
+    public function testPaymentChargedToEquipmentBecomesAnEquipmentCostOnceDirectAndPaid(): void
+    {
+        $truck = $this->createEquipment($this->site, 'CAM-01');
+        $other = $this->createEquipment($this->createSite('LUBUMBASHI'), 'CAM-99');
+        try {
+            $this->payments($this->requester)->request(['kind' => 'expense', 'site_id' => $this->site, 'equipment_id' => $other, 'beneficiary' => 'Garage', 'amount' => '50', 'reason' => 'Autre site']);
+            self::fail('Engin d\'un autre site accepté');
+        } catch (ValidationException $e) {
+            self::assertArrayHasKey('equipment_id', $e->errors);
+        }
+
+        $id = $this->payments($this->requester)->request(['kind' => 'expense', 'site_id' => $this->site, 'equipment_id' => $truck, 'beneficiary' => 'Garage Mutoshi',
+            'amount' => '80', 'reason' => 'Soudure du châssis', 'category' => 'maintenance']);
+        $payment = $this->service($this->finance, FinanceRepository::class)->findPayment($id);
+        self::assertSame('CAM-01', $payment['equipment_code']);
+        $costs = fn (): array => array_column($this->service($this->finance, \App\Repositories\EquipmentCostRepository::class)
+            ->costsBetween(date('Y-m-01'), date('Y-m-t'), $this->site, 'equipment'), 'total', 'k');
+        self::assertArrayNotHasKey($truck, $costs(), 'Pas de coût avant paiement');
+
+        $this->approvePayment($id);
+        $this->payments($this->cashier)->pay($id, ['payment_method_id' => $this->method('VIREMENT'), 'payment_reference' => 'VIR-80'], $this->file());
+        self::assertEqualsWithDelta(80.0, (float) $costs()[$truck], 0.001);
+        self::assertSame('external', $this->value("SELECT kind FROM " . $this->service($this->finance, \App\Repositories\EquipmentCostRepository::class)->linesSource() . " c WHERE c.source_type = 'payment_request' AND c.source_id = :id", ['id' => $id]));
+
+        // Avance sur un EDB imputé à l'engin : l'engin est repris, mais la dépense n'est pas comptée une seconde fois.
+        [$edb] = $this->order();
+        $this->db->execute('UPDATE purchase_requests SET equipment_id = :e WHERE id = :id', ['e' => $truck, 'id' => $edb]);
+        $advance = $this->payments($this->requester)->request(['kind' => 'advance', 'request_id' => $edb, 'beneficiary' => 'H. Mwamba', 'amount' => '30', 'reason' => 'Achat urgent']);
+        self::assertSame($truck, (int) $this->value('SELECT equipment_id FROM payment_requests WHERE id = :id', ['id' => $advance]));
+        $this->approvePayment($advance);
+        $this->payments($this->cashier)->pay($advance, ['payment_method_id' => $this->method('VIREMENT'), 'payment_reference' => 'VIR-30'], $this->file());
+        self::assertEqualsWithDelta(80.0, (float) $costs()[$truck], 0.001);
+    }
+
     public function testPayerIsNeitherRequesterNorApprover(): void
     {
         // La Direction cumule ici la fonction de caissier : elle approuve, donc ne paie pas cette demande.

@@ -46,6 +46,7 @@ final class PaymentService
             'project_id' => 'int',
             'cost_center_id' => 'int',
             'department_id' => 'int',
+            'equipment_id' => 'int',
             'beneficiary' => 'string|max:170',
             'category' => 'in:' . implode(',', FinanceRepository::CATEGORIES),
             'amount' => 'required|numeric|min:0.01|max:100000000000',
@@ -258,7 +259,7 @@ final class PaymentService
             'site_id' => (int) $invoice['site_id'], 'invoice_id' => (int) $invoice['id'], 'order_id' => (int) $invoice['order_id'],
             'request_id' => (int) $invoice['request_id'], 'supplier_id' => (int) $invoice['supplier_id'], 'beneficiary' => (string) $invoice['supplier'],
             'project_id' => $edb['project_id'] ?? null, 'cost_center_id' => $edb['cost_center_id'] ?? null, 'department_id' => $edb['department_id'] ?? null,
-            'category' => $edb['category'] ?? 'other',
+            'equipment_id' => $edb['equipment_id'] ?? null, 'category' => $edb['category'] ?? 'other',
         ];
     }
 
@@ -275,7 +276,7 @@ final class PaymentService
 
         return [
             'site_id' => (int) $edb['site_id'], 'request_id' => (int) $edb['id'], 'beneficiary' => $data['beneficiary'],
-            'project_id' => $edb['project_id'], 'cost_center_id' => $edb['cost_center_id'], 'department_id' => $edb['department_id'], 'category' => $edb['category'],
+            'project_id' => $edb['project_id'], 'cost_center_id' => $edb['cost_center_id'], 'department_id' => $edb['department_id'], 'equipment_id' => $edb['equipment_id'], 'category' => $edb['category'],
         ];
     }
 
@@ -297,8 +298,13 @@ final class PaymentService
             }
         }
 
+        // L'engin doit appartenir au site payeur : la dépense devient un coût de cet engin une fois payée.
+        if ($data['equipment_id'] !== null && !$this->db->fetchValue('SELECT 1 FROM equipment WHERE id = :id AND site_id = :s', ['id' => $data['equipment_id'], 's' => $data['site_id']])) {
+            throw Validator::fail('equipment_id', 'exists');
+        }
+
         return [
-            'site_id' => $data['site_id'], 'beneficiary' => $data['beneficiary'], 'project_id' => $data['project_id'],
+            'site_id' => $data['site_id'], 'beneficiary' => $data['beneficiary'], 'project_id' => $data['project_id'], 'equipment_id' => $data['equipment_id'],
             'cost_center_id' => $data['cost_center_id'], 'department_id' => $data['department_id'], 'category' => $data['category'] ?? 'other',
         ];
     }

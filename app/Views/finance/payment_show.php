@@ -46,7 +46,7 @@ $methodOptions = ['' => '—'] + array_column($methods, 'name', 'id');
     <div class="grid grid--3">
         <div><span class="muted small"><?= e(t('fields.reason')) ?></span><br><?= e($p['reason']) ?></div>
         <div><span class="muted small"><?= e(t('approvals.requester')) ?></span><br><?= e($p['requester']) ?> · <?= e(format_date($p['requested_at'], true)) ?></div>
-        <div><span class="muted small"><?= e(t('finance.allocation')) ?></span><br><?= e(implode(' · ', array_filter([$p['site'], $p['project'], $p['cost_center'], $p['department']]))) ?><br><span class="muted small"><?= e(t('finance_category.' . $p['category'])) ?></span></div>
+        <div><span class="muted small"><?= e(t('finance.allocation')) ?></span><br><?= e(implode(' · ', array_filter([$p['site'], $p['project'], $p['cost_center'], $p['department']]))) ?><?php if ($p['equipment_id'] !== null): ?><br><a href="<?= e(url('/equipment/' . $p['equipment_id'])) ?>"><?= e($p['equipment_code'] . ' – ' . $p['equipment_name']) ?></a><?php endif; ?><br><span class="muted small"><?= e(t('finance_category.' . $p['category'])) ?></span></div>
         <div><span class="muted small"><?= e(t('finance.linked_to')) ?></span><br>
             <?php if ($p['request_id']): ?><a href="<?= e(url('/edb/' . $p['request_id'])) ?>"><?= e($p['request_reference']) ?></a><?php endif; ?>
             <?php if ($p['order_id']): ?> · <a href="<?= e(url('/purchases/' . $p['order_id'])) ?>"><?= e($p['order_reference']) ?></a><?php endif; ?>

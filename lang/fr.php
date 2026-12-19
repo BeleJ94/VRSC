@@ -2981,4 +2981,6 @@ Graisser les articulations',
     'finance.due_today' => 'Aujourd\'hui',
     'notify.invoices_overdue' => ':count facture(s) fournisseur échue(s) impayée(s)',
     'notify.invoices_soon' => ':count facture(s) fournisseur à payer sous 7 j',
+    'finance.equipment_help' => 'Une dépense directe payée devient un coût de l\'engin.',
+    'cost_source.payment_request' => 'Décaissement direct',
 ];

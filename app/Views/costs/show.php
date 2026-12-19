@@ -7,7 +7,8 @@
 $kindLabels = ['fuel' => 'cost_kind.fuel', 'parts' => 'cost_kind.parts', 'lubricants' => 'cost_kind.lubricants', 'tyres_filters' => 'cost_kind.tyres_filters',
     'labor' => 'cost_kind.labor', 'external' => 'cost_kind.external', 'other' => 'cost_kind.other'];
 $sourceLabels = ['stock_movement' => 'cost_source.stock_movement', 'fuel_refill' => 'cost_source.fuel_refill', 'work_order_technician' => 'cost_source.work_order_technician',
-    'work_order_service' => 'cost_source.work_order_service', 'equipment_charge' => 'cost_source.equipment_charge', 'purchase_fulfilment' => 'cost_source.purchase_fulfilment'];
+    'work_order_service' => 'cost_source.work_order_service', 'equipment_charge' => 'cost_source.equipment_charge', 'purchase_fulfilment' => 'cost_source.purchase_fulfilment',
+    'payment_request' => 'cost_source.payment_request'];
 $km = $row['meter_basis'] === 'km';
 $unit = $km ? 'km' : 'h';
 $start = $km ? $row['km_start'] : $row['hours_start'];

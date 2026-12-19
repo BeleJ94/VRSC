@@ -97,6 +97,7 @@ final class FinanceController extends Controller
             $kind = 'invoice';
         }
         $sites = array_values(array_filter($this->sites->listActive(), static fn (array $s): bool => $user->canAt('finance.request', (int) $s['id'])));
+        $beneficiaries = $this->parts->beneficiaries();
 
         return $this->render('finance/payment_form', [
             'title' => t('finance.payment_new'),
@@ -110,7 +111,8 @@ final class FinanceController extends Controller
             'sites' => $sites,
             'departments' => $this->references->options('departments'),
             'costCenters' => $this->references->options('cost-centers'),
-            'projects' => $this->parts->beneficiaries()['projects'],
+            'projects' => $beneficiaries['projects'],
+            'equipment' => $beneficiaries['equipment'],
         ]);
     }
 

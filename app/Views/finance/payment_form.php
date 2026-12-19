@@ -2,7 +2,7 @@
 /**
  * Demande de décaissement : règlement d'une facture, avance à justifier sur un EDB approuvé, ou dépense directe.
  * @var string $kind  @var array|null $invoice  @var array $invoices  @var array $requests  @var int|null $requestId
- * @var array $sites  @var array $departments  @var array $costCenters  @var array $projects
+ * @var array $sites  @var array $departments  @var array $costCenters  @var array $projects  @var array $equipment
  */
 use App\Repositories\FinanceRepository;
 
@@ -21,6 +21,10 @@ foreach ($requests as $r) {
 $projectOptions = ['' => '—'];
 foreach ($projects as $options) {
     $projectOptions += $options;
+}
+$equipmentOptions = ['' => '—'];
+foreach ($equipment as $options) {
+    $equipmentOptions += $options;
 }
 ?>
 <div class="page-header"><h1><?= e($title) ?></h1></div>
@@ -49,6 +53,7 @@ foreach ($projects as $options) {
             <?= $f('project_id', 'select', ['options' => $projectOptions]) ?>
             <?= $f('cost_center_id', 'select', ['options' => ['' => '—'] + $costCenters]) ?>
             <?= $f('department_id', 'select', ['options' => ['' => '—'] + $departments]) ?>
+            <?= $f('equipment_id', 'select', ['options' => $equipmentOptions, 'hint' => t('finance.equipment_help')]) ?>
         <?php endif; ?>
         <?= $f('reason', 'textarea', ['required' => true, 'class' => 'span-2', 'attrs' => ['maxlength' => 500, 'rows' => 2]]) ?>
     </div>

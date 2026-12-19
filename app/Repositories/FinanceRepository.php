@@ -250,7 +250,7 @@ final class FinanceRepository extends Repository
 
     // --- Demandes de décaissement ---------------------------------------------------
 
-    private const PAYMENT_SELECT = "p.*, s.name AS site, pj.code AS project, cc.code AS cost_center, d.name AS department,
+    private const PAYMENT_SELECT = "p.*, s.name AS site, pj.code AS project, cc.code AS cost_center, d.name AS department, eq.code AS equipment_code, eq.name AS equipment_name,
             r.reference AS request_reference, o.reference AS order_reference, i.invoice_number,
             pm.name AS payment_method, pm.code AS payment_method_code, reg.name AS cash_register,
             CONCAT(u.first_name, ' ', u.last_name) AS requester, CONCAT(pu.first_name, ' ', pu.last_name) AS payer,
@@ -262,6 +262,7 @@ final class FinanceRepository extends Repository
             LEFT JOIN projects pj ON pj.id = p.project_id
             LEFT JOIN cost_centers cc ON cc.id = p.cost_center_id
             LEFT JOIN departments d ON d.id = p.department_id
+            LEFT JOIN equipment eq ON eq.id = p.equipment_id
             LEFT JOIN purchase_requests r ON r.id = p.request_id
             LEFT JOIN purchase_orders o ON o.id = p.order_id
             LEFT JOIN supplier_invoices i ON i.id = p.invoice_id

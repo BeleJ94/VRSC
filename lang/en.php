@@ -2961,4 +2961,6 @@ Grease the joints',
     'finance.due_today' => 'Today',
     'notify.invoices_overdue' => ':count overdue unpaid supplier invoice(s)',
     'notify.invoices_soon' => ':count supplier invoice(s) due within 7 d',
+    'finance.equipment_help' => 'A paid direct expense becomes a cost of the equipment.',
+    'cost_source.payment_request' => 'Direct payment',
 ];

@@ -88,6 +88,13 @@ final class EquipmentCostRepository extends Repository
               FROM purchase_fulfilments pf
               JOIN purchase_request_lines l ON l.id = pf.request_line_id AND l.part_id IS NULL
               JOIN purchase_requests r ON r.id = l.request_id AND r.equipment_id IS NOT NULL
+            UNION ALL
+            SELECT pr.equipment_id, pr.site_id, DATE(pr.paid_at),
+                   CASE pr.category WHEN 'fuel' THEN 'fuel' WHEN 'parts' THEN 'parts' WHEN 'tyres' THEN 'tyres_filters'
+                                    WHEN 'services' THEN 'external' WHEN 'maintenance' THEN 'external' ELSE 'other' END,
+                   pr.amount, 1, 'u', pr.beneficiary, 'payment_request', pr.id, pr.reference, NULL
+              FROM payment_requests pr
+             WHERE pr.kind = 'expense' AND pr.status = 'paid' AND pr.equipment_id IS NOT NULL
         )";
     }
 
