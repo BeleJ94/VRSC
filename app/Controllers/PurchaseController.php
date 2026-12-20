@@ -266,7 +266,8 @@ final class PurchaseController extends Controller
 
         return $this->render('edb/orders', [
             'title' => t('nav.purchases'),
-            'orders' => $this->purchases->orders(null, $status),
+            // Toutes les commandes : le filtre par statut se fait dans la page, sans rechargement.
+            'orders' => $this->purchases->orders(),
             'outstanding' => $this->purchases->outstanding($this->siteFilter($request)),
             'status' => $status,
         ]);

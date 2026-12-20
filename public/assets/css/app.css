@@ -2296,3 +2296,16 @@ table.dataTable tbody tr.is-selected > td { background: var(--accent-soft); }
   .edb-stat:nth-child(n+3) { border-top: 1px solid var(--border); }
 }
 .edb-layout .card--bare .card__title { margin-bottom: 0; }
+/* Commandes fournisseurs : bande de chiffres, « à recevoir » d'abord, filtre par statut dans la carte. */
+.edb-stat--bad > strong { color: var(--st-breakdown); }
+.chip--bad { background: #FDECEA; color: var(--st-breakdown); }
+.po-card { padding: var(--space-4); }
+.po-card .card__title { margin-bottom: var(--space-3); flex-wrap: wrap; }
+.po-card .card__title h2 { font-size: 1rem; }
+.po-chips { margin: 0; gap: 6px; }
+.po-chips .chip-btn { min-height: 28px; padding: 0 10px; text-decoration: none; }
+.po-progress { min-width: 120px; }
+.po-progress > span { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.po-progress .meter { margin-top: 4px; height: 4px; }
+a.muted:hover { color: var(--accent); }
+#po-table th:nth-child(5), #po-table td.po-progress { text-align: left; width: 170px; }

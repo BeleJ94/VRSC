@@ -111,6 +111,12 @@ final class PurchaseHttpTest extends DatabaseTestCase
         self::assertSame(['approved', 'partially_received'], [$this->value('SELECT status FROM purchase_requests'), $this->value('SELECT status FROM purchase_orders')]);
         self::assertStringContainsString('exécution partielle', $this->http($requester, 'GET', "/edb/$id")->body);
         self::assertStringContainsString('BC-', $this->http($keeper, 'GET', '/purchases')->body);
+        // Filtre par statut dans la page : toutes les commandes sont servies, celles d'un autre statut sont masquées.
+        $filtered = $this->http($keeper, 'GET', '/purchases?status=cancelled')->body;
+        self::assertStringContainsString('data-status-filter="#po-table"', $filtered);
+        self::assertStringContainsString('data-current="cancelled"', $filtered);
+        self::assertMatchesRegularExpression('~<tr data-status="(issued|partially_received|received)" hidden>~', $filtered);
+        self::assertStringContainsString('id="outstanding"', $filtered);
 
         $open = $this->json($this->session($this->logistics), '/edb/data?draw=1&report=open&period=' . date('Y-m'));
         self::assertSame([['partial', 3.0, 60.0]], array_map(static fn (array $r) => [$r['display_status'], (float) $r['qty_remaining'], (float) $r['remaining_amount']], $open['data']));

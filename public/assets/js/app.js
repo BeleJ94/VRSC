@@ -638,6 +638,34 @@
     });
   });
 
+  // Filtre par statut sans rechargement : pastilles [data-value] au-dessus d'un tableau dont les lignes portent data-status.
+  $('[data-status-filter]').each(function () {
+    var $box = $(this);
+    var table = document.querySelector($box.attr('data-status-filter'));
+    if (!table) return;
+    var current = $box.attr('data-current') || '';
+    var paged = $.fn.dataTable.isDataTable(table);
+    if (paged) {
+      $.fn.dataTable.ext.search.push(function (settings, data, index) {
+        if (settings.nTable !== table || !current) return true;
+        return settings.aoData[index].nTr.getAttribute('data-status') === current;
+      });
+      $(table).DataTable().rows().nodes().to$().removeAttr('hidden');
+    }
+    function apply() {
+      if (paged) $(table).DataTable().draw();
+      else $(table).children('tbody').children('tr').each(function () { this.hidden = !!current && this.getAttribute('data-status') !== current; });
+      $box.find('[data-value]').each(function () { this.setAttribute('aria-pressed', this.getAttribute('data-value') === current ? 'true' : 'false'); });
+    }
+    $box.on('click', '[data-value]', function (e) {
+      e.preventDefault();
+      current = this.getAttribute('data-value');
+      apply();
+      if (window.history && history.replaceState) history.replaceState(null, '', this.getAttribute('href'));
+    });
+    apply();
+  });
+
   // Barres de filtres : compteur de filtres actifs + réinitialisation.
   function refreshFilterState($form) {
     var n = 0;
