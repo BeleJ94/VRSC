@@ -106,7 +106,13 @@ final class PurchaseHttpTest extends DatabaseTestCase
         self::assertStringNotContainsString("/purchases/$order/receive", $this->http($buyer, 'GET', "/purchases/$order")->body);
         self::assertSame(403, $this->http($buyer, 'POST', "/purchases/$order/receive", self::CSRF + ['delivery_note' => 'BL', 'accepted' => [$orderLine => '5']])->status);
         $keeper = $this->session($this->keeper);
-        self::assertStringContainsString("/purchases/$order/receive", $this->http($keeper, 'GET', "/purchases/$order")->body);
+        $sheet = $this->http($keeper, 'GET', "/purchases/$order")->body;
+        self::assertStringContainsString("/purchases/$order/receive", $sheet);
+        // Fiche en mode AJAX, parcours en trois étapes, aperçu PDF et données de la fiche.
+        self::assertStringContainsString('data-ajax-page', $sheet);
+        self::assertSame(3, substr_count($sheet, 'class="flow__step '));
+        self::assertStringContainsString('data-edb-preview', $sheet);
+        self::assertMatchesRegularExpression('~<script type="application/json" id="edb-data">\{"reference":"BC-~', $sheet);
         $this->http($keeper, 'POST', "/purchases/$order/receive", self::CSRF + ['delivery_note' => 'BL-1', 'accepted' => [$orderLine => '2']]);
         self::assertSame(['approved', 'partially_received'], [$this->value('SELECT status FROM purchase_requests'), $this->value('SELECT status FROM purchase_orders')]);
         self::assertStringContainsString('exécution partielle', $this->http($requester, 'GET', "/edb/$id")->body);

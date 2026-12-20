@@ -2309,3 +2309,15 @@ table.dataTable tbody tr.is-selected > td { background: var(--accent-soft); }
 .po-progress .meter { margin-top: 4px; height: 4px; }
 a.muted:hover { color: var(--accent); }
 #po-table th:nth-child(5), #po-table td.po-progress { text-align: left; width: 170px; }
+/* Fiche d'une commande : champs de transport repliés, lien EDB dans l'en-tête. */
+a.edb-hero__by:hover { color: var(--accent); text-decoration: none; }
+.po-more { margin-top: var(--space-3); }
+.po-more > summary { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; list-style: none; font-size: .8125rem; font-weight: 500; color: var(--accent); }
+.po-more > summary::-webkit-details-marker { display: none; }
+.po-more > summary [data-lucide] { width: 15px; height: 15px; transition: transform .2s; }
+.po-more[open] > summary [data-lucide] { transform: rotate(90deg); }
+.po-more .form-grid { margin-top: var(--space-3); }
+.po-hint { display: flex; align-items: center; gap: 6px; margin: var(--space-3) 0 0; }
+.po-hint [data-lucide] { width: 14px; height: 14px; flex-shrink: 0; }
+.edb-layout .card__title h2 [data-lucide] { width: 18px; height: 18px; }
+@media print { #receive, [data-edb-preview] { display: none !important; } }

@@ -876,7 +876,7 @@
     for (var i = 0; i < pairs.length; i += 2) {
       var row = [];
       [pairs[i], pairs[i + 1]].forEach(function (d) {
-        row.push(d ? { text: d[0], fontSize: 7.5, color: GREY } : '');
+        row.push(d ? { text: d[0], fontSize: 7.5, color: GREY, noWrap: true } : '');
         row.push(d ? { text: String(d[1]), fontSize: 8, bold: true } : '');
       });
       detailRows.push(row);
