@@ -111,6 +111,13 @@ final class SupplierInvoiceVatTest extends DatabaseTestCase
         self::assertStringContainsString('Dans 3 j', $home);
         $bell = json_decode($this->http($session, 'GET', '/notifications', [], self::AJAX)->body, true);
         self::assertContains('invoices_overdue', array_column($bell['items'] ?? $bell, 'key'));
+        // La notification porte ses lignes : elles s'ouvrent en fenêtre (fiche courte s'il n'y en a qu'une), sans quitter la page.
+        $overdue = array_column($bell['items'], null, 'key')['invoices_overdue'];
+        self::assertSame('notif-invoices_overdue', $overdue['report']['id']);
+        self::assertCount($overdue['count'], $overdue['report']['rows']);
+        self::assertCount(count($overdue['report']['headers']), $overdue['report']['rows'][0]);
+        self::assertSame(10, $overdue['report']['rows'][0][4]);
+        self::assertStringContainsString('/finance/invoices/', $overdue['report']['links'][0]);
     }
 
     public function testVatIsComputedPerLineAndTheOrderIsComparedNet(): void

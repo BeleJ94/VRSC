@@ -2,7 +2,7 @@
 /**
  * Délais d'approvisionnement et indicateurs de risque (KRI) : deux bandes de chiffres, puis un seul bloc
  * dont les quatre listes s'affichent tour à tour sans rechargement (voir [data-panes] dans app.js).
- * @var int|null $siteId  @var array $sites  @var array $kpis  @var array $lateOrders  @var array $stockouts  @var array $suppliers  @var array $partDelays  @var array $controls
+ * @var int|null $siteId  @var array $sites  @var array $kpis  @var array $lateOrders  @var array $stockouts  @var array $suppliers  @var array $partDelays  @var array $controls  @var array $staleRequests
  */
 $days = static fn (mixed $v): string => $v === null ? '—' : t('risk.days', ['n' => format_number((float) $v, fmod((float) $v, 1.0) == 0.0 ? 0 : 1)]);
 $pct = static fn (mixed $v): string => $v === null ? '—' : format_number((float) $v, 1) . ' %';
@@ -29,7 +29,49 @@ foreach ($sizes as $key => $size) {
     }
 }
 $vatLink = $controls['duplicates'] !== null ? url('/finance/vat/anomalies', ['from' => $controls['from'], 'to' => $controls['to']]) : '';
+
+// Détail de chaque chiffre, ouvert en fenêtre : tableau avec export s'il y a plusieurs lignes, fiche courte s'il n'y en a qu'une.
+$scope = t('risk.subtitle') . ($siteName !== '' ? ' · ' . $siteName : '');
+$anomalyRows = static function (bool $duplicates) use ($controls): array {
+    return array_values(array_filter($controls['anomalies'], static fn (array $a): bool => ($a['code'] === 'duplicate') === $duplicates));
+};
+$anomalyReport = static function (string $title, array $rows) use ($scope, $vatLink): array {
+    return ['title' => $title, 'subtitle' => $scope, 'icon' => 'file-warning',
+        'headers' => [t('fields.invoice_number'), t('fields.supplier_id'), t('fields.site_id'), t('fields.amount'), t('risk.anomaly')],
+        'types' => ['text', 'text', 'text', 'money', 'text'],
+        'rows' => array_map(static fn (array $a): array => [$a['invoice_number'], $a['supplier'], $a['site'], (float) $a['amount'], $a['detail']], $rows),
+        'links' => array_map(static fn (array $a): string => url('/finance/invoices/' . $a['id']), $rows), 'page' => $vatLink];
+};
+$reports = [
+    'risk-rep-late' => ['title' => t('risk.late_orders'), 'subtitle' => $scope, 'icon' => 'alarm-clock',
+        'headers' => [t('purchases.order'), t('fields.supplier_id'), t('fields.site_id'), 'EDB', t('risk.expected_on'), t('risk.days_late_n'), t('fields.amount')],
+        'types' => ['text', 'text', 'text', 'text', 'text', 'num', 'money'],
+        'rows' => array_map(static fn (array $o): array => [$o['reference'], $o['supplier'], $o['site'], $o['request_reference'], format_date($o['expected_on']), (int) $o['days_late'], (float) $o['total_amount']], $lateOrders),
+        'links' => array_map(static fn (array $o): string => url('/purchases/' . $o['id']), $lateOrders)],
+    'risk-rep-stockouts' => $report + ['icon' => 'package-x', 'links' => array_map(static fn (array $r): string => url('/parts/' . $r['part_id']), $stockouts)],
+    'risk-rep-stale' => ['title' => t('risk.kpi_stale'), 'subtitle' => $scope, 'icon' => 'hourglass',
+        'headers' => ['EDB', t('fields.subject'), t('fields.site_id'), t('risk.approved_on'), t('risk.waiting_days')],
+        'types' => ['text', 'text', 'text', 'text', 'num'],
+        'rows' => array_map(static fn (array $r): array => [$r['reference'], $r['subject'], $r['site'], format_date($r['approved_at']), (int) $r['days']], $staleRequests),
+        'links' => array_map(static fn (array $r): string => url('/edb/' . $r['id']), $staleRequests), 'page' => url('/edb', ['status' => 'approved'])],
+    'risk-rep-suppliers' => ['title' => t('risk.suppliers_delays'), 'subtitle' => $scope, 'icon' => 'truck',
+        'headers' => [t('fields.supplier_id'), t('risk.orders'), t('risk.received'), t('risk.avg_days_n'), t('risk.max_days_n'), t('risk.on_time_pct'), t('risk.late_open')],
+        'types' => ['text', 'num', 'num', 'num', 'num', 'num', 'num'],
+        'rows' => array_map(static fn (array $s): array => [$s['code'] . ' – ' . $s['name'], (int) $s['orders'], (int) $s['received'],
+            $s['avg_days'] === null ? null : round((float) $s['avg_days'], 1), $s['max_days'] === null ? null : (float) $s['max_days'],
+            $s['on_time_rate'] === null ? null : round((float) $s['on_time_rate'], 1), (int) $s['late_open']], $suppliers)],
+    'risk-rep-duplicates' => $anomalyReport(t('risk.kri_duplicates'), $anomalyRows(true)),
+    'risk-rep-fiscal' => $anomalyReport(t('risk.kri_fiscal'), $anomalyRows(false)),
+];
+$open = static fn (string $id): string => $reports[$id]['rows'] !== [] ? ' role="button" tabindex="0" data-report="' . e($id) . '"' : '';
+$drillAttr = static fn (array $spec): string => ' role="button" tabindex="0" data-drill="' . e(json_encode($spec, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) . '"';
+$siteParam = $siteId !== null ? ['site_id' => (string) $siteId] : [];
+$documentsDrill = $controls['can_documents'] && $controls['documents'] > 0 ? $drillAttr(['table' => 'documents', 'source' => url('/documents/data'), 'title' => t('risk.kri_documents'),
+    'params' => ['state' => 'expired'] + $siteParam, 'page' => url('/documents', ['state' => 'expired'] + $siteParam), 'row' => url('/equipment/{equipment_id}'), 'chips' => []]) : '';
+$deniedDrill = ($controls['denied'] ?? 0) > 0 ? $drillAttr(['table' => 'activity', 'source' => url('/activity/data'), 'title' => t('risk.kri_denied'),
+    'params' => ['action' => 'access_denied', 'from' => date('Y-m-d', (int) strtotime('-30 days'))], 'page' => url('/activity', ['action' => 'access_denied']), 'row' => '', 'chips' => []]) : '';
 ?>
+<?php foreach ($reports as $id => $rep): ?><?php if ($rep['rows'] !== []): ?><script type="application/json" id="<?= e($id) ?>"><?= json_for_html($rep) ?></script><?php endif; ?><?php endforeach; ?>
 <div class="page-header">
     <div class="page-title">
         <span class="page-title__icon"><i data-lucide="shield-alert"></i></span>
@@ -48,23 +90,23 @@ $vatLink = $controls['duplicates'] !== null ? url('/finance/vat/anomalies', ['fr
 </div>
 
 <div class="risk-strip" title="<?= e(t('risk.subtitle')) ?>">
-    <div class="edb-stat<?= $tone((int) $kpis['late_orders']) ?>"><span><?= e(t('risk.kpi_late')) ?></span><strong><?= e($count((int) $kpis['late_orders'])) ?></strong>
+    <div class="edb-stat<?= $tone((int) $kpis['late_orders']) ?>"<?= $open('risk-rep-late') ?>><span><?= e(t('risk.kpi_late')) ?></span><strong><?= e($count((int) $kpis['late_orders'])) ?></strong>
         <?php if ($kpis['late_orders'] > 0): ?><em><?= e(t('risk.kpi_late_hint', ['amount' => format_money($kpis['late_amount'])])) ?></em><?php endif; ?></div>
-    <div class="edb-stat<?= $tone((int) $kpis['stockouts']) ?>"><span><?= e(t('risk.kpi_stockouts')) ?></span><strong><?= e($count((int) $kpis['stockouts'])) ?></strong></div>
-    <a class="edb-stat<?= $tone((int) $kpis['stale_edb']) ?>" href="<?= e(url('/edb', ['status' => 'approved'])) ?>"><span><?= e(t('risk.kpi_stale')) ?></span><strong><?= e($count((int) $kpis['stale_edb'])) ?></strong></a>
-    <div class="edb-stat<?= $kpis['avg_lead_days'] === null ? ' edb-stat--off' : '' ?>"><span><?= e(t('risk.kpi_lead')) ?></span><strong><?= e($days($kpis['avg_lead_days'])) ?></strong></div>
-    <div class="edb-stat<?= $kpis['on_time_rate'] === null ? ' edb-stat--off' : '' ?>"><span><?= e(t('risk.kpi_on_time')) ?></span><strong><?= e($pct($kpis['on_time_rate'])) ?></strong></div>
+    <div class="edb-stat<?= $tone((int) $kpis['stockouts']) ?>"<?= $open('risk-rep-stockouts') ?>><span><?= e(t('risk.kpi_stockouts')) ?></span><strong><?= e($count((int) $kpis['stockouts'])) ?></strong></div>
+    <a class="edb-stat<?= $tone((int) $kpis['stale_edb']) ?>" href="<?= e(url('/edb', ['status' => 'approved'])) ?>"<?= $open('risk-rep-stale') ?>><span><?= e(t('risk.kpi_stale')) ?></span><strong><?= e($count((int) $kpis['stale_edb'])) ?></strong></a>
+    <div class="edb-stat<?= $kpis['avg_lead_days'] === null ? ' edb-stat--off' : '' ?>"<?= $open('risk-rep-suppliers') ?>><span><?= e(t('risk.kpi_lead')) ?></span><strong><?= e($days($kpis['avg_lead_days'])) ?></strong></div>
+    <div class="edb-stat<?= $kpis['on_time_rate'] === null ? ' edb-stat--off' : '' ?>"<?= $open('risk-rep-suppliers') ?>><span><?= e(t('risk.kpi_on_time')) ?></span><strong><?= e($pct($kpis['on_time_rate'])) ?></strong></div>
 </div>
 
 <h2 class="risk-kicker" id="controls"><?= e(t('risk.controls')) ?></h2>
 <div class="risk-strip risk-strip--kri">
-    <a class="edb-stat<?= $tone((int) $controls['documents']) ?>" href="<?= e(url('/documents', ['state' => 'expired'])) ?>"><span><?= e(t('risk.kri_documents')) ?></span><strong><?= e($count((int) $controls['documents'])) ?></strong></a>
+    <a class="edb-stat<?= $tone((int) $controls['documents']) ?>" href="<?= e(url('/documents', ['state' => 'expired'])) ?>"<?= $documentsDrill ?>><span><?= e(t('risk.kri_documents')) ?></span><strong><?= e($count((int) $controls['documents'])) ?></strong></a>
     <?php if ($controls['duplicates'] !== null): ?>
-        <a class="edb-stat<?= $tone((int) $controls['duplicates']) ?>" href="<?= e($vatLink) ?>" title="<?= e(t('risk.kri_twelve_months')) ?>"><span><?= e(t('risk.kri_duplicates')) ?></span><strong><?= e($count((int) $controls['duplicates'])) ?></strong></a>
-        <a class="edb-stat<?= $tone((int) $controls['fiscal']) ?>" href="<?= e($vatLink) ?>" title="<?= e(t('risk.kri_twelve_months')) ?>"><span><?= e(t('risk.kri_fiscal')) ?></span><strong><?= e($count((int) $controls['fiscal'])) ?></strong></a>
+        <a class="edb-stat<?= $tone((int) $controls['duplicates']) ?>" href="<?= e($vatLink) ?>" title="<?= e(t('risk.kri_twelve_months')) ?>"<?= $open('risk-rep-duplicates') ?>><span><?= e(t('risk.kri_duplicates')) ?></span><strong><?= e($count((int) $controls['duplicates'])) ?></strong></a>
+        <a class="edb-stat<?= $tone((int) $controls['fiscal']) ?>" href="<?= e($vatLink) ?>" title="<?= e(t('risk.kri_twelve_months')) ?>"<?= $open('risk-rep-fiscal') ?>><span><?= e(t('risk.kri_fiscal')) ?></span><strong><?= e($count((int) $controls['fiscal'])) ?></strong></a>
     <?php endif; ?>
     <?php if ($controls['denied'] !== null): ?>
-        <a class="edb-stat<?= $tone((int) $controls['denied']) ?>" href="<?= e(url('/activity', ['action' => 'access_denied'])) ?>" title="<?= e(t('risk.kri_failed', ['count' => $controls['failed']])) ?>"><span><?= e(t('risk.kri_denied')) ?></span><strong><?= e($count((int) $controls['denied'])) ?></strong></a>
+        <a class="edb-stat<?= $tone((int) $controls['denied']) ?>" href="<?= e(url('/activity', ['action' => 'access_denied'])) ?>" title="<?= e(t('risk.kri_failed', ['count' => $controls['failed']])) ?>"<?= $deniedDrill ?>><span><?= e(t('risk.kri_denied')) ?></span><strong><?= e($count((int) $controls['denied'])) ?></strong></a>
     <?php endif; ?>
     <div class="edb-stat edb-stat--off" title="<?= e(t('risk.kri_sync_hint')) ?>"><span><?= e(t('risk.kri_sync')) ?></span><strong>—</strong></div>
 </div>

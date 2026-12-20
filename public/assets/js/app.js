@@ -756,7 +756,7 @@
   // Tableau déjà dans la page (état de TVA, anomalies) : données {title, subtitle, headers, types, rows} en JSON.
   $(document).on('click', '[data-static-export]', function () {
     var button = this;
-    var src = readJson(button.getAttribute('data-export-source'));
+    var src = staticReports[button.getAttribute('data-export-source')] || readJson(button.getAttribute('data-export-source'));
     var isMoney = function (c) { return src.types[c] === 'money'; };
     var isNum = function (c, v) { return src.types[c] === 'num' && v !== null && v !== '' && isFinite(Number(v)); };
     var data = {
@@ -859,6 +859,7 @@
   // ---------------------------------------------------------------- Fenêtre de détail (KPI, graphiques, notifications)
   // Spécification : { table, source, title, params, page, row, chips: [{label, params}] }
   var drillState = null;
+  var staticReports = {};
 
   function closeDrill() {
     if (!drillState) return;
@@ -962,8 +963,89 @@
   window.PM.loadPdfMake = loadPdfMake;
   window.PM.loadLogo = loadLogo;
 
-  // ---------------------------------------------------------------- Fiche compacte d'un élément unique
-  // Spécification : { title, subtitle, icon, fields: [[libellé, valeur, ton]], url, urlLabel, drill, drillLabel }
+  // ---------------------------------------------------------------- Détail à partir de lignes déjà connues (KPI d'une page, notifications)
+  // Rapport : { id, title, subtitle, icon, headers, types, rows, links: [url par ligne], page }
+  function reportText(rep, c, v) {
+    if (v === null || v === undefined || v === '') return '—';
+    if (rep.types[c] === 'money') return Core.formatMoney(v, locale);
+    if (rep.types[c] === 'num' && isFinite(Number(v))) return Core.formatNumber(Number(v), locale);
+    return String(v);
+  }
+
+  /** Une seule ligne : fiche courte avec « Voir plus ». Plusieurs : tableau compact, recherche, export Excel et PDF. */
+  function openReport(rep, opener) {
+    if (!rep || !rep.rows || !rep.rows.length) return;
+    var esc = Core.escapeHtml;
+    var links = rep.links || [];
+    if (rep.rows.length === 1) {
+      openPeek({ title: reportText(rep, 0, rep.rows[0][0]), subtitle: rep.title, icon: rep.icon,
+        fields: rep.headers.slice(1).map(function (h, i) { return [h, reportText(rep, i + 1, rep.rows[0][i + 1])]; }),
+        url: links[0] || rep.page }, opener);
+      return;
+    }
+    closeDrill();
+    staticReports[rep.id] = rep;
+    var numeric = rep.types.map(function (x) { return x === 'num' || x === 'money'; });
+    var $root = $('<div class="drill" role="dialog" aria-modal="true" aria-labelledby="drill-title">'
+      + '<div class="drill__backdrop" data-drill-close></div>'
+      + '<div class="drill__panel" tabindex="-1">'
+      + '<header class="drill__head">'
+      + '<div class="drill__title"><h2 id="drill-title">' + esc(rep.title) + '</h2><span class="drill__count">' + esc(t('js.rows_count', { n: Core.formatNumber(rep.rows.length, locale, 0) })) + '</span></div>'
+      + '<div class="drill__actions">'
+      + '<button type="button" class="btn btn--sm" data-static-export="excel" data-export-source="' + esc(rep.id) + '"><i data-lucide="file-spreadsheet"></i>Excel</button>'
+      + '<button type="button" class="btn btn--sm" data-static-export="pdf" data-export-source="' + esc(rep.id) + '"><i data-lucide="file-text"></i>PDF</button>'
+      + (rep.page ? '<a class="btn btn--sm btn--ghost" href="' + esc(rep.page) + '" title="' + esc(t('js.open_list')) + '"><i data-lucide="external-link"></i><span class="drill__hide-sm">' + esc(t('js.open_list')) + '</span></a>' : '')
+      + '<button type="button" class="icon-btn icon-btn--lg" data-drill-close aria-label="' + esc(t('js.close')) + '"><i data-lucide="x"></i></button>'
+      + '</div></header>'
+      + '<div class="drill__body"><table class="display compact drill__table" style="width:100%"></table></div>'
+      + '</div></div>').appendTo('body');
+    $('body').addClass('has-drill');
+    icons();
+    var table = $root.find('table').DataTable({
+      data: rep.rows,
+      pageLength: DT_PAGE,
+      lengthMenu: DT_LENGTHS,
+      order: [],
+      language: dtLanguage(),
+      layout: DT_LAYOUT,
+      columns: rep.headers.map(function (h, c) {
+        return { title: h, className: numeric[c] ? 'dt-right' : '', defaultContent: '',
+          render: function (v, type) {
+            if (type === 'display') return esc(reportText(rep, c, v));
+            if (type === 'sort' || type === 'type') return numeric[c] ? (v === null || v === '' ? -Infinity : Number(v)) : (v === null ? '' : v);
+            return reportText(rep, c, v);
+          } };
+      }),
+      createdRow: function (row, data, index) {
+        if (links[index]) $(row).addClass('row-link').attr('data-href', links[index]).attr('tabindex', '0');
+      },
+      initComplete: function () { $root.find('.dt-search input').attr('placeholder', t('js.search_in')).trigger('focus'); }
+    });
+    drillState = { $root: $root, table: table, opener: opener || null };
+    $root.on('click', '[data-drill-close]', closeDrill);
+  }
+  window.PM.report = openReport;
+  $(document).on('click', '[data-report]', function (e) {
+    e.preventDefault();
+    var id = this.getAttribute('data-report');
+    openReport($.extend({ id: id }, readJson(id)), this);
+  });
+
+  /** Liste servie par le serveur : s'il n'y a qu'un élément, sa fiche courte ; sinon le tableau. */
+  function openDetail(spec, opener) {
+    var def = definitions[spec.table];
+    if (!def || (spec.chips && spec.chips.length)) return openDrill(spec, opener);
+    $.getJSON(spec.source, $.extend({ draw: 1, start: 0, length: 1 }, spec.params)).then(function (res) {
+      var row = res && Number(res.recordsFiltered) === 1 && res.data ? res.data[0] : null;
+      if (!row) return openDrill(spec, opener);
+      var cols = def.columns.filter(function (col) { return Tables.cellText(col, row) !== ''; });
+      openPeek({ title: cols.length ? Tables.cellText(cols[0], row) : spec.title, subtitle: spec.title,
+        fields: cols.slice(1).map(function (col) { return [col.title, Tables.cellText(col, row)]; }),
+        url: spec.row ? Core.fillUrl(spec.row, row) : spec.page }, opener);
+    }, function () { openDrill(spec, opener); });
+  }
+
+  // ---------------------------------------------------------------- Fiche compacte d'un élément unique  // Spécification : { title, subtitle, icon, fields: [[libellé, valeur, ton]], url, urlLabel, drill, drillLabel }
   function openPeek(spec, opener) {
     var esc = Core.escapeHtml;
     var rows = (spec.fields || []).map(function (f) {
@@ -1003,7 +1085,7 @@
     openPeek(spec, this);
   });
   // Éléments cliquables non natifs (cartes, lignes, points) : activation au clavier.
-  $(document).on('keydown', '[role="button"][data-drill], [role="button"][data-peek]', function (e) {
+  $(document).on('keydown', '[role="button"][data-drill], [role="button"][data-peek], [role="button"][data-report]', function (e) {
     if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); $(this).trigger('click'); }
   });
   $(document).on('click', '[data-drill]', function (e) {
@@ -1011,7 +1093,7 @@
     e.stopPropagation();
     var spec;
     try { spec = JSON.parse(this.dataset.drill); } catch (err) { return; }
-    openDrill(spec, this);
+    openDetail(spec, this);
   });
   $(document).on('keydown', function (e) {
     if (e.key === 'Escape' && drillState && !Swal.isVisible()) closeDrill();
@@ -1218,7 +1300,8 @@
       writeSeen(seen);
       $panel.prop('hidden', true);
       render({ items: items });
-      if (it.drill) openDrill(it.drill, $root.find('[data-notif-toggle]')[0]);
+      if (it.drill) openDetail(it.drill, $root.find('[data-notif-toggle]')[0]);
+      else if (it.report) openReport(it.report, $root.find('[data-notif-toggle]')[0]);
       else if (it.link) window.location.href = it.link;
     });
     $(document).on('click', function (e) {

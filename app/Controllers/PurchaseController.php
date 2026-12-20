@@ -231,6 +231,7 @@ final class PurchaseController extends Controller
             'lateOrders' => $this->risks->lateOrders($siteId),
             'stockouts' => $this->risks->stockouts($siteId),
             'suppliers' => $this->risks->suppliers($siteId),
+            'staleRequests' => $this->risks->staleRequests($siteId),
             'partDelays' => $this->risks->parts($siteId),
             'controls' => $this->controls($siteId),
         ]);
@@ -244,9 +245,11 @@ final class PurchaseController extends Controller
     {
         $user = $this->user();
         $out = ['documents' => $this->executive->expiredDocuments($siteId), 'duplicates' => null, 'fiscal' => null, 'denied' => null, 'failed' => null,
+            'anomalies' => [], 'can_documents' => $user->can('equipment.view'),
             'from' => date('Y-m', (int) strtotime('first day of -11 months')), 'to' => date('Y-m')];
         if ($user->can('vat.view')) {
-            $codes = array_column($this->vat->anomalies($out['from'], $out['to'], $siteId), 'code');
+            $out['anomalies'] = $this->vat->anomalies($out['from'], $out['to'], $siteId);
+            $codes = array_column($out['anomalies'], 'code');
             $out['duplicates'] = count(array_keys($codes, 'duplicate', true));
             $out['fiscal'] = count($codes) - $out['duplicates'];
         }

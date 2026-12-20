@@ -101,6 +101,12 @@ final class DashboardDrillTest extends DatabaseTestCase
         self::assertSame(3, $json['count']);
         self::assertSame(['status' => 'active', 'priority' => 'critical'], $byKey['critical']['drill']['params']);
         self::assertSame('work_orders', $byKey['overdue']['drill']['table']);
+        // Sans liste serveur : la notification porte elle-même ses lignes, ouvertes en fenêtre.
+        self::assertNull($byKey['meter_stale']['drill']);
+        self::assertCount(1, $byKey['meter_stale']['report']['rows']);
+        self::assertStringStartsWith('KAM-01', $byKey['meter_stale']['report']['rows'][0][0]);
+        self::assertStringEndsWith('/equipment/' . $eq, $byKey['meter_stale']['report']['links'][0]);
+
         self::assertStringEndsWith('/work-orders/data', $byKey['overdue']['drill']['source']);
 
         // Le détail pointé par la notification renvoie bien l'OT.

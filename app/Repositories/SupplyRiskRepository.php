@@ -131,6 +131,20 @@ final class SupplyRiskRepository extends Repository
         );
     }
 
+    /** EDB approuvés depuis plus de STALE_EDB_DAYS jours et toujours pas exécutés, les plus anciens d'abord. */
+    public function staleRequests(?int $siteId = null): array
+    {
+        [$scopeSql, $params] = $this->sites('r.site_id', $siteId, 'sr');
+
+        return $this->db->fetchAll(
+            "SELECT r.id, r.reference, r.subject, r.urgency, r.approved_at, DATEDIFF(CURDATE(), r.approved_at) AS days, s.name AS site
+               FROM purchase_requests r JOIN sites s ON s.id = r.site_id
+              WHERE r.status = 'approved' AND r.approved_at < DATE_SUB(NOW(), INTERVAL " . self::STALE_EDB_DAYS . " DAY) AND $scopeSql
+              ORDER BY r.approved_at, r.id",
+            $params
+        );
+    }
+
     /** Commandes ouvertes dont la date de livraison prévue est dépassée. */
     public function lateOrders(?int $siteId = null): array
     {

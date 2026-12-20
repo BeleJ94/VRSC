@@ -2332,3 +2332,6 @@ a.edb-hero__by:hover { color: var(--accent); text-decoration: none; }
 .risk-tools > span[hidden] { display: none; }
 [data-panes] .card__title { justify-content: space-between; min-height: 38px; }
 .risk-strip > .edb-stat > span { white-space: normal; }
+.risk-strip > .edb-stat[data-report], .risk-strip > .edb-stat[data-drill] { cursor: pointer; }
+.risk-strip > .edb-stat[data-report]:hover, .risk-strip > .edb-stat[data-drill]:hover { background: var(--surface-alt); }
+.risk-strip > .edb-stat:focus-visible { outline: none; box-shadow: inset var(--focus); }
