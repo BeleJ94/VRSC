@@ -666,6 +666,23 @@
     apply();
   });
 
+  // Listes en onglets dans une carte [data-panes] : pastilles [data-value], blocs [data-pane], sans rechargement.
+  function showPane(box, name) {
+    if (!box.querySelector('[data-pane="' + name + '"]')) return false;
+    box.querySelectorAll('[data-pane]').forEach(function (el) { el.hidden = el.getAttribute('data-pane') !== name; });
+    box.querySelectorAll('[data-value]').forEach(function (el) { el.setAttribute('aria-pressed', el.getAttribute('data-value') === name ? 'true' : 'false'); });
+    $(box).find('[data-pane="' + name + '"] table').each(function () { if ($.fn.dataTable.isDataTable(this)) $(this).DataTable().columns.adjust(); });
+    return true;
+  }
+  function paneFromHash() { $('[data-panes]').each(function () { if (window.location.hash) showPane(this, window.location.hash.slice(1)); }); }
+  paneFromHash();
+  $(window).on('hashchange', paneFromHash);
+  $(document).on('click', '[data-panes] nav [data-value]', function (e) {
+    e.preventDefault();
+    var name = this.getAttribute('data-value');
+    if (showPane($(this).closest('[data-panes]')[0], name) && window.history && history.replaceState) history.replaceState(null, '', '#' + name);
+  });
+
   // Barres de filtres : compteur de filtres actifs + réinitialisation.
   function refreshFilterState($form) {
     var n = 0;

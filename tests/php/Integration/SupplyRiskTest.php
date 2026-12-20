@@ -121,6 +121,12 @@ final class SupplyRiskTest extends DatabaseTestCase
         $ok = $this->http(Session::memory(['auth_user_id' => $this->buyer]), 'GET', '/purchases/risks');
         self::assertSame(200, $ok->status);
         self::assertStringContainsString('BC-T-', $ok->body);
+        // Une seule carte à onglets : quatre pastilles et leurs quatre listes, sans rechargement.
+        self::assertStringContainsString('data-panes', $ok->body);
+        foreach (['stockouts', 'late-orders', 'suppliers', 'parts'] as $pane) {
+            self::assertStringContainsString('data-value="' . $pane . '"', $ok->body);
+            self::assertStringContainsString('id="' . $pane . '" data-pane="' . $pane . '"', $ok->body);
+        }
         $encoder = $this->createUser('encoder', [$this->kolwezi]);
         self::assertSame(403, $this->http(Session::memory(['auth_user_id' => $encoder]), 'GET', '/purchases/risks')->status);
     }

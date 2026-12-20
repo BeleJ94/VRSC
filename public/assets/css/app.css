@@ -2321,3 +2321,14 @@ a.edb-hero__by:hover { color: var(--accent); text-decoration: none; }
 .po-hint [data-lucide] { width: 14px; height: 14px; flex-shrink: 0; }
 .edb-layout .card__title h2 [data-lucide] { width: 18px; height: 18px; }
 @media print { #receive, [data-edb-preview] { display: none !important; } }
+/* Délais et risques : bandes de chiffres qui se replient proprement, listes en onglets dans une seule carte. */
+.risk-strip { display: flex; flex-wrap: wrap; overflow: hidden; margin-bottom: var(--space-3); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); }
+.risk-strip > .edb-stat { flex: 1 1 150px; margin: -1px 0 0 -1px; border: 0; border-left: 1px solid var(--border); border-top: 1px solid var(--border); color: inherit; text-decoration: none; }
+.risk-strip > a.edb-stat:hover { background: var(--surface-alt); }
+.risk-strip > .edb-stat > em { font-style: normal; font-size: .75rem; color: var(--text-muted); white-space: nowrap; }
+.risk-strip--kri > .edb-stat > strong { font-size: 1rem; }
+.risk-kicker { margin: var(--space-4) 0 var(--space-2); font-size: .6875rem; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--text-muted); }
+.risk-tools, .risk-tools > span { display: inline-flex; align-items: center; gap: var(--space-2); }
+.risk-tools > span[hidden] { display: none; }
+[data-panes] .card__title { justify-content: space-between; min-height: 38px; }
+.risk-strip > .edb-stat > span { white-space: normal; }
