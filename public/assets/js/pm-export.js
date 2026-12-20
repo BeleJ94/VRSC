@@ -801,6 +801,183 @@
     };
   }
 
+  /**
+   * Fiche d'un état de besoins (A4 portrait), version de direction : bandeau (logo, référence, objet, statut),
+   * parcours en quatre étapes, chiffres clés, détails, puis les tableaux utiles (lignes, devis, commandes,
+   * preuves d'exécution, circuit d'approbation). Les sections vides ne sont pas imprimées.
+   * Les valeurs arrivent déjà formatées par le serveur : le PDF reprend exactement les chiffres de l'écran.
+   * p : { reference, subject, kicker, status, tone, urgency, meta, steps, stats, progress, details, note, sections }
+   */
+  function edbDocDefinition(p, meta) {
+    meta = meta || {};
+    var L = meta.labels || {};
+    var NAVY = '#0D5487';
+    var ORANGE = '#F5A369';
+    var GREY = '#5B6573';
+    var LINE = '#DDE1E6';
+    var INK = '#1D2733';
+    var TONE = { good: '#1E7A4C', bad: '#B42318', warn: '#B54708', neutral: GREY, info: NAVY };
+    var W = 539; // largeur utile (595 - 2 × 28)
+    var logo = meta.logo === undefined ? brandLogo : meta.logo;
+    var edited = [meta.dateText ? (L.generated || 'Édité le') + ' ' + meta.dateText : '', meta.authorName || ''].filter(Boolean).join(' · ');
+    var caps = function (text, extra) {
+      var node = { text: String(text || '').toUpperCase(), fontSize: 6, bold: true, color: GREY, characterSpacing: 0.5 };
+      Object.keys(extra || {}).forEach(function (k) { node[k] = extra[k]; });
+      return node;
+    };
+    var heading = function (title, count) {
+      return { columns: [
+        { text: title + (count !== undefined ? '  (' + count + ')' : ''), fontSize: 9.5, bold: true, color: NAVY },
+      ], margin: [0, 12, 0, 4] };
+    };
+
+    // Parcours : une barre de couleur par étape (faite, en cours, à venir).
+    var stepColor = { done: TONE.good, current: NAVY, warn: TONE.warn, todo: LINE };
+    var steps = (p.steps || []).length ? {
+      table: { widths: p.steps.map(function () { return '*'; }), body: [
+        p.steps.map(function (s) { return { text: '', fillColor: stepColor[s.state] || LINE, margin: [0, 1, 0, 1] }; }),
+        p.steps.map(function (s, i) {
+          return { stack: [
+            { text: (i + 1) + '. ' + s.label, fontSize: 8, bold: s.state !== 'todo', color: s.state === 'todo' ? GREY : INK },
+            { text: s.sub || ' ', fontSize: 7, color: GREY }
+          ], margin: [0, 3, 0, 0] };
+        })
+      ] },
+      layout: { hLineWidth: function () { return 0; }, vLineWidth: function () { return 0; }, paddingLeft: function (i) { return i === 0 ? 0 : 3; }, paddingRight: function (i, node) { return i === node.table.widths.length - 1 ? 0 : 3; }, paddingTop: function () { return 0; }, paddingBottom: function () { return 0; } },
+      margin: [0, 0, 0, 10]
+    } : { text: '' };
+
+    var stats = (p.stats || []).map(function (s) {
+      return { stack: [caps(s.label), { text: s.value, fontSize: 12, bold: true, color: s.off ? '#B6BDC7' : NAVY, margin: [0, 2, 0, 0], noWrap: true }], margin: [2, 2, 2, 2] };
+    });
+    if (p.progress) {
+      var pct = Math.max(0, Math.min(100, Number(p.progress.percent) || 0));
+      stats.push({ stack: [
+        caps(p.progress.label),
+        { text: pct + ' %  ' + (p.progress.detail || ''), fontSize: 12, bold: true, color: pct >= 100 ? TONE.good : NAVY, margin: [0, 2, 0, 3], noWrap: true },
+        { canvas: [
+          { type: 'rect', x: 0, y: 0, w: 110, h: 4, r: 2, color: '#E6E9ED' },
+          { type: 'rect', x: 0, y: 0, w: Math.max(pct ? 4 : 0, 110 * pct / 100), h: 4, r: 2, color: TONE.good }
+        ] }
+      ], margin: [2, 2, 2, 2] });
+    }
+    var statRow = stats.length ? {
+      table: { widths: stats.map(function () { return '*'; }), body: [stats] },
+      layout: {
+        hLineWidth: function () { return 0.5; }, vLineWidth: function (i) { return i === 0 ? 2.5 : 0.5; },
+        hLineColor: function () { return LINE; }, vLineColor: function (i) { return i === 0 ? ORANGE : LINE; },
+        paddingLeft: function () { return 7; }, paddingRight: function () { return 7; }, paddingTop: function () { return 5; }, paddingBottom: function () { return 5; }
+      }
+    } : { text: '' };
+
+    // Détails : paires libellé / valeur sur deux colonnes.
+    var pairs = (p.details || []).filter(function (d) { return d && d[1]; });
+    var detailRows = [];
+    for (var i = 0; i < pairs.length; i += 2) {
+      var row = [];
+      [pairs[i], pairs[i + 1]].forEach(function (d) {
+        row.push(d ? { text: d[0], fontSize: 7.5, color: GREY } : '');
+        row.push(d ? { text: String(d[1]), fontSize: 8, bold: true } : '');
+      });
+      detailRows.push(row);
+    }
+    var details = detailRows.length ? {
+      table: { widths: ['auto', '*', 'auto', '*'], body: detailRows },
+      layout: { hLineWidth: function (i, node) { return i === 0 || i === node.table.body.length ? 0 : 0.5; }, vLineWidth: function () { return 0; }, hLineColor: function () { return LINE; }, paddingTop: function () { return 3; }, paddingBottom: function () { return 3; }, paddingLeft: function (i) { return i === 0 ? 0 : 6; } },
+      margin: [0, 10, 0, 0]
+    } : { text: '' };
+
+    var note = p.note && p.note.text ? {
+      table: { widths: ['*'], body: [[{ text: [{ text: p.note.label + '  ', bold: true, color: TONE[p.note.tone] || TONE.warn }, { text: String(p.note.text) }], fontSize: 8 }]] },
+      layout: { hLineWidth: function () { return 0; }, vLineWidth: function (i) { return i === 0 ? 2.5 : 0; }, vLineColor: function () { return TONE[p.note.tone] || TONE.warn; }, fillColor: function () { return '#F5F7FA'; }, paddingLeft: function () { return 8; }, paddingTop: function () { return 5; }, paddingBottom: function () { return 5; } },
+      margin: [0, 0, 0, 10]
+    } : { text: '' };
+
+    function section(s) {
+      if (!s || !(s.rows || []).length) return [];
+      var right = s.right || [];
+      var isRight = function (c) { return right.indexOf(c) !== -1; };
+      var head = s.headers.map(function (h, c) { return { text: h, bold: true, color: '#FFFFFF', fillColor: NAVY, fontSize: 7, alignment: isRight(c) ? 'right' : 'left' }; });
+      var body = [head].concat(s.rows.map(function (r) {
+        return s.headers.map(function (_, c) {
+          var v = r[c];
+          var tone = v && typeof v === 'object' ? v.tone : null;
+          var text = v && typeof v === 'object' ? v.text : v;
+          var empty = text === '' || text === null || text === undefined;
+          var cell = { text: empty ? '—' : String(text), fontSize: 7.5, alignment: isRight(c) ? 'right' : 'left', noWrap: isRight(c) };
+          if (empty) cell.color = '#B6BDC7';
+          else if (tone) { cell.color = TONE[tone] || INK; cell.bold = true; }
+          if (c === 0 && !empty) cell.bold = true;
+          return cell;
+        });
+      }));
+      return [
+        heading(s.title, s.rows.length),
+        { table: { headerRows: 1, widths: s.widths || s.headers.map(function (_, c) { return c === (s.wide === undefined ? 0 : s.wide) ? '*' : 'auto'; }), body: body, dontBreakRows: true },
+          layout: {
+            hLineColor: function (r) { return r === 1 ? ORANGE : LINE; },
+            hLineWidth: function (r, node) { return r === 0 || r === node.table.body.length ? 0 : (r === 1 ? 1.2 : 0.5); },
+            vLineWidth: function () { return 0; },
+            fillColor: function (r) { return r > 0 && r % 2 === 0 ? '#F5F7FA' : null; },
+            paddingTop: function (r) { return r === 0 ? 4 : 3; }, paddingBottom: function (r) { return r === 0 ? 4 : 3; },
+            paddingLeft: function () { return 4; }, paddingRight: function () { return 4; }
+          } }
+      ];
+    }
+    var sections = [];
+    (p.sections || []).forEach(function (s) { sections = sections.concat(section(s)); });
+
+    var title = p.reference + ' — ' + p.subject;
+    return {
+      pageSize: 'A4',
+      pageMargins: [28, 30, 28, 40],
+      defaultStyle: { fontSize: 8, color: INK },
+      info: { title: title, author: meta.authorName || 'ETHAN VRSC', creator: 'ETHAN VRSC', subject: p.status || '' },
+      header: function (current) {
+        if (current === 1) return null;
+        return { margin: [28, 12, 28, 0], stack: [
+          { columns: [{ text: title, fontSize: 8, bold: true, color: NAVY }, { text: p.status || '', fontSize: 7, color: GREY, alignment: 'right' }] },
+          { canvas: [{ type: 'line', x1: 0, y1: 0, x2: W, y2: 0, lineWidth: 0.5, lineColor: LINE }], margin: [0, 3, 0, 0] }
+        ] };
+      },
+      footer: function (current, count) {
+        return { margin: [28, 10, 28, 0], stack: [
+          { canvas: [{ type: 'line', x1: 0, y1: 0, x2: W, y2: 0, lineWidth: 0.5, lineColor: LINE }] },
+          { columns: [
+            { text: 'ETHAN VRSC · VRSC SARL — ' + (meta.confidential || 'Document interne'), fontSize: 7, color: GREY },
+            { text: edited, fontSize: 7, color: GREY, alignment: 'center' },
+            { text: (L.page || 'Page') + ' ' + current + ' / ' + count, alignment: 'right', fontSize: 7, color: GREY, width: 70 }
+          ], margin: [0, 4, 0, 0] }
+        ] };
+      },
+      content: [
+        { columns: [
+          logo ? { svg: logo, width: 108 } : { text: 'VRSC', bold: true, fontSize: 18, color: NAVY },
+          { stack: [
+            { text: String(p.kicker || '').toUpperCase(), fontSize: 7, bold: true, color: ORANGE, alignment: 'right', characterSpacing: 1 },
+            { text: p.reference, fontSize: 16, bold: true, color: NAVY, alignment: 'right', margin: [0, 2, 0, 0] },
+            { text: [
+              { text: p.status || '', bold: true, color: TONE[p.tone] || NAVY },
+              p.urgency ? { text: '  ·  ' + p.urgency, bold: true, color: TONE.warn } : ''
+            ], fontSize: 8, alignment: 'right', margin: [0, 2, 0, 0] }
+          ] }
+        ] },
+        { canvas: [
+          { type: 'line', x1: 0, y1: 0, x2: W, y2: 0, lineWidth: 1.5, lineColor: NAVY },
+          { type: 'line', x1: 0, y1: 0, x2: 90, y2: 0, lineWidth: 1.5, lineColor: ORANGE }
+        ], margin: [0, 8, 0, 10] },
+        { text: p.subject, fontSize: 13, bold: true, color: INK },
+        { text: p.meta || '', fontSize: 8, color: GREY, margin: [0, 2, 0, 10] },
+        note,
+        steps,
+        statRow,
+        details
+      ].concat(sections).concat([
+        { text: L.endOfDocument || 'Fin du document', fontSize: 7, color: GREY, alignment: 'right', margin: [0, 8, 0, 0] }
+      ])
+    };
+  }
+
   function exportExecReport(pdfMake, payload, logo) {
     downloadPdf(pdfMake, execReportDocDefinition(payload, logo), (payload.filename || 'rapport-direction') + '.pdf');
   }
@@ -2092,6 +2269,7 @@
     execReportDocDefinition: execReportDocDefinition,
     exportExecReport: exportExecReport,
     workOrderDocDefinition: workOrderDocDefinition,
+    edbDocDefinition: edbDocDefinition,
     exportExcel: exportExcel,
     exportPdf: exportPdf,
     pdfSafe: pdfSafe,

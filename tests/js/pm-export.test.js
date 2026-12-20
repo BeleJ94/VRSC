@@ -344,3 +344,34 @@ test('PDF : présenté en aperçu quand l’application fournit une fenêtre, t�
     assert.match(shown.filename, /^ethan-vrsc-engins-\d{8}\.pdf$/);
   } finally { Exporter.setPdfPresenter(null); }
 });
+
+test('edbDocDefinition : fiche EDB en A4 portrait, sections vides omises, tons et pied de page', () => {
+  const payload = {
+    reference: 'EDB-2026-00057', subject: 'Consommables atelier', kicker: 'État de besoins', status: 'Approuvé — exécution partielle', tone: 'warn',
+    urgency: 'Urgente', meta: 'Chantier Kolwezi',
+    steps: [{ label: 'Demande', sub: '02/06/2026', state: 'done' }, { label: 'Approbation', sub: '', state: 'done' },
+      { label: 'Approvisionnement', sub: '4 / 18', state: 'current' }, { label: 'Exécuté', sub: '', state: 'todo' }],
+    stats: [{ label: 'Estimation', value: '55,40 $' }, { label: 'Engagé', value: '—', off: true }],
+    progress: { label: 'Quantité satisfaite', percent: 22 },
+    details: [['Motif', 'Nettoyage'], ['Service', ''], ['Catégorie', 'Consommables']],
+    sections: [
+      { title: 'Lignes du besoin', right: [1], headers: ['Besoin', 'Reste'], rows: [['CHIF – Chiffons', { text: '14', tone: 'bad' }], ['GRAISSE', '']] },
+      { title: 'Devis comparés', headers: ['Fournisseur'], rows: [] }
+    ]
+  };
+  const doc = Exporter.edbDocDefinition(payload, { logo: null, dateText: '20/12/2026 10:00', authorName: 'Patrick', labels: { page: 'Page', endOfDocument: 'Fin du document' } });
+  assert.equal(doc.pageOrientation, undefined);
+  assert.equal(doc.info.title, 'EDB-2026-00057 — Consommables atelier');
+  const flat = JSON.stringify(doc.content);
+  assert.match(flat, /Lignes du besoin  \(2\)/);
+  assert.doesNotMatch(flat, /Devis comparés/, 'section sans ligne : non imprimée');
+  assert.doesNotMatch(flat, /Service/, 'détail vide : non imprimé');
+  assert.match(flat, /"text":"14"[^}]*"color":"#B42318"/);
+  assert.match(flat, /"text":"—"[^}]*"color":"#B6BDC7"/);
+  assert.match(flat, /22 %/);
+  assert.match(flat, /Urgente/);
+  assert.equal(doc.header(1), null);
+  assert.match(JSON.stringify(doc.header(2)), /EDB-2026-00057/);
+  assert.match(JSON.stringify(doc.footer(1, 2)), /Page 1 \/ 2/);
+  assert.match(JSON.stringify(doc.footer(1, 2)), /Patrick/);
+});

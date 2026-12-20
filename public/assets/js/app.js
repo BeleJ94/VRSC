@@ -1305,6 +1305,17 @@
     }).catch(function () { alertError(); });
   });
 
+  // Fiche d'un état de besoins : aperçu PDF en fenêtre (téléchargement ou impression ensuite).
+  $(document).on('click', '[data-edb-preview]', function () {
+    var payload = readJson('edb-data');
+    if (!payload.reference) return alertError();
+    var title = payload.reference + ' — ' + payload.subject;
+    exportBusy('pdf');
+    loadPdfMake().then(function (pdfMake) {
+      return previewPdf(Exporter.pdfBlob(pdfMake, Exporter.edbDocDefinition(payload, exportMeta())), Core.exportFileName(payload.reference, 'pdf'), title);
+    }).catch(function () { alertError(); });
+  });
+
   // Aperçu du bon de travail : même fenêtre d'aperçu que les autres PDF.
   $(document).on('click', '[data-wo-preview]', function () {
     var payload = readJson('wo-data');
@@ -1602,7 +1613,11 @@
   });
 
   // ---------------------------------------------------------------- Impression et envoi automatique des sélecteurs
-  $(document).on('click', '[data-print]', function () { window.print(); });
+  $(document).on('click', '[data-print]', function () {
+    // Les blocs repliés (preuves, circuit d'approbation) s'impriment dépliés.
+    $('details.fold').attr('open', true);
+    window.print();
+  });
 
   // Recharge la page avec les filtres du formulaire (synthèses calculées côté serveur, ex. rapports EDB).
   $(document).on('click', '[data-apply-filters]', function (e) {

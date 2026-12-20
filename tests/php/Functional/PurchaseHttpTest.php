@@ -65,6 +65,15 @@ final class PurchaseHttpTest extends DatabaseTestCase
         self::assertStringNotContainsString('<script>x</script>', $page);
         self::assertStringNotContainsString("/edb/$id/quotes\"", $page, 'Rien à acheter tant que l\'EDB est en attente');
         self::assertStringContainsString("/edb/$id/cancel", $page);
+        // Fiche en mode AJAX, parcours en quatre étapes dont l'approbation est l'étape courante, annulation en dialogue.
+        self::assertStringContainsString('data-ajax-page', $page);
+        self::assertSame(4, substr_count($page, 'class="flow__step '));
+        self::assertSame(1, substr_count($page, 'flow__step--done'));
+        self::assertSame(1, substr_count($page, 'flow__step--current'));
+        self::assertStringContainsString('<template id="edb-cancel-dialog">', $page);
+        // Bouton d'aperçu PDF et données de la fiche, sans balise active.
+        self::assertStringContainsString('data-edb-preview', $page);
+        self::assertMatchesRegularExpression('~<script type="application/json" id="edb-data">\{"reference":"EDB-~', $page);
 
         // Visa puis approbation depuis la page de l'EDB.
         $request = (int) $this->value('SELECT id FROM approval_requests');
@@ -79,6 +88,8 @@ final class PurchaseHttpTest extends DatabaseTestCase
         $buyer = $this->session($this->buyer);
         $page = $this->http($buyer, 'GET', "/edb/$id")->body;
         self::assertStringContainsString("/edb/$id/quotes", $page);
+        self::assertStringContainsString('data-open="#edb-quote-dialog"', $page);
+        self::assertSame(2, substr_count($page, 'flow__step--done'), 'Approuvé : demande et approbation faites');
         self::assertStringContainsString('Katanga &lt;b&gt;Diesel&lt;/b&gt;', $page);
         self::assertSame(403, $this->http($requester, 'POST', "/edb/$id/quotes", self::CSRF + ['supplier_id' => $this->supplier, 'amount' => '100'])->status);
         $this->http($buyer, 'POST', "/edb/$id/quotes", self::CSRF + ['supplier_id' => $this->supplier, 'amount' => '100', 'delivery_days' => '3']);
