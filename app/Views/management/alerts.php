@@ -2,7 +2,27 @@
 /** @var array $sites  @var int|null $siteId  @var array $wear  @var array $overuse  @var array $contracts  @var array $documents  @var int $stockOut  @var int $stockLow */
 $q = $siteId ? ['site_id' => $siteId] : [];
 $docsExpired = count(array_filter($documents, static fn (array $d) => (int) $d['days_left'] < 0));
+// Détail des chiffres, ouvert en fenêtre : tableau avec export s'il y a plusieurs lignes, fiche courte s'il n'y en a qu'une.
+$reports = [
+    'alert-rep-wear' => ['title' => t('alerts.wear'), 'subtitle' => '', 'icon' => 'trending-down',
+        'headers' => [t('fields.equipment_id'), t('fields.site_id'), t('fields.part_id'), t('alerts.replaced_on'), t('notify.life_pct')],
+        'types' => ['text', 'text', 'text', 'text', 'num'],
+        'rows' => array_map(static fn (array $w): array => [$w['equipment_code'] . ' – ' . trim($w['brand'] . ' ' . $w['model']), $w['site'], $w['reference'] . ' – ' . $w['part_name'], format_date($w['created_at']), (int) $w['life_pct']], $wear),
+        'links' => array_map(static fn (array $w): string => url('/work-orders/' . $w['work_order_id']), $wear)],
+    'alert-rep-overuse' => ['title' => t('alerts.overuse'), 'subtitle' => '', 'icon' => 'droplets',
+        'headers' => [t('fields.equipment_id'), t('fields.site_id'), t('fields.part_id'), t('alerts.consumed'), t('alerts.rate'), t('alerts.fleet_rate'), t('notify.excess_pct')],
+        'types' => ['text', 'text', 'text', 'num', 'num', 'num', 'num'],
+        'rows' => array_map(static fn (array $o): array => [$o['equipment_code'] . ' – ' . trim($o['brand'] . ' ' . $o['model']), $o['site'], $o['part_name'], (float) $o['quantity'], round((float) $o['rate'], 1), round((float) $o['fleet_rate'], 1), (int) $o['excess_pct']], $overuse),
+        'links' => array_map(static fn (array $o): string => url('/equipment/' . $o['equipment_id']), $overuse)],
+];
+$open = static fn (string $id): string => $reports[$id]['rows'] !== [] ? ' data-report="' . e($id) . '"' : '';
+$stockDrill = $stockOut + $stockLow > 0 && $currentUser->can('parts.view') ? drill('procurement', '/procurement/data', t('alerts.stock'), $q, '/procurement', '/parts/{id}',
+    [['label' => t('common.all'), 'params' => ['level' => 'action']], ['label' => t('level.out'), 'params' => ['level' => 'out']], ['label' => t('level.low'), 'params' => ['level' => 'low']]]) : '';
+$canFleet = $currentUser->can('equipment.view');
+$docsDrill = $documents !== [] && $canFleet ? drill('documents', '/documents/data', t('documents.to_renew'), $q + ['state' => 'action'], '/documents', '/equipment/{equipment_id}') : '';
+$contractsDrill = $contracts !== [] && $canFleet ? drill('equipment', '/equipment/data', t('site.contracts_ending'), $q + ['contract_days' => 30], '/equipment', '/equipment/{id}') : '';
 ?>
+<?php foreach ($reports as $id => $rep): ?><?php if ($rep['rows'] !== []): ?><script type="application/json" id="<?= e($id) ?>"><?= json_for_html($rep) ?></script><?php endif; ?><?php endforeach; ?>
 <div class="page-header">
     <div class="page-title">
         <span class="page-title__icon page-title__icon--alert"><i data-lucide="siren"></i></span>
@@ -23,27 +43,27 @@ $docsExpired = count(array_filter($documents, static fn (array $d) => (int) $d['
 </nav>
 
 <div class="kpis kpis--compact">
-    <a class="kpi<?= $wear !== [] ? ' kpi--alert' : '' ?>" href="#wear">
+    <a class="kpi<?= $wear !== [] ? ' kpi--alert' : '' ?>" href="#wear"<?= $open('alert-rep-wear') ?>>
         <div class="kpi__label"><?= e(t('alerts.wear')) ?></div>
         <div class="kpi__value"><?= e(count($wear)) ?></div>
         <div class="kpi__hint"><?= e(t('alerts.wear_hint', ['pct' => (int) (\App\Repositories\AlertRepository::WEAR_RATIO * 100)])) ?></div>
     </a>
-    <a class="kpi<?= $overuse !== [] ? ' kpi--alert' : '' ?>" href="#overuse">
+    <a class="kpi<?= $overuse !== [] ? ' kpi--alert' : '' ?>" href="#overuse"<?= $open('alert-rep-overuse') ?>>
         <div class="kpi__label"><?= e(t('alerts.overuse')) ?></div>
         <div class="kpi__value"><?= e(count($overuse)) ?></div>
         <div class="kpi__hint"><?= e(t('alerts.overuse_hint', ['factor' => format_number(\App\Repositories\AlertRepository::OVERUSE_FACTOR, 1)])) ?></div>
     </a>
-    <a class="kpi<?= $stockOut + $stockLow > 0 ? ' kpi--warn' : '' ?>" href="<?= e(url('/procurement', $q)) ?>">
+    <a class="kpi<?= $stockOut + $stockLow > 0 ? ' kpi--warn' : '' ?>" href="<?= e(url('/procurement', $q)) ?>"<?= $stockDrill ?>>
         <div class="kpi__label"><?= e(t('alerts.stock')) ?></div>
         <div class="kpi__value"><?= e($stockOut + $stockLow) ?></div>
         <div class="kpi__hint"><?= e(t('alerts.stock_hint', ['out' => $stockOut, 'low' => $stockLow])) ?></div>
     </a>
-    <a class="kpi<?= $docsExpired > 0 ? ' kpi--alert' : ($documents !== [] ? ' kpi--warn' : '') ?>" href="#documents">
+    <a class="kpi<?= $docsExpired > 0 ? ' kpi--alert' : ($documents !== [] ? ' kpi--warn' : '') ?>" href="#documents"<?= $docsDrill ?>>
         <div class="kpi__label"><?= e(t('documents.to_renew')) ?></div>
         <div class="kpi__value"><?= e(count($documents)) ?></div>
         <div class="kpi__hint"><?= e(t('documents.kpi_hint', ['expired' => $docsExpired, 'soon' => count($documents) - $docsExpired])) ?></div>
     </a>
-    <a class="kpi<?= $contracts !== [] ? ' kpi--warn' : '' ?>" href="#contracts">
+    <a class="kpi<?= $contracts !== [] ? ' kpi--warn' : '' ?>" href="#contracts"<?= $contractsDrill ?>>
         <div class="kpi__label"><?= e(t('site.contracts_ending')) ?></div>
         <div class="kpi__value"><?= e(count($contracts)) ?></div>
         <div class="kpi__hint"><?= e(t('site.contracts_hint')) ?></div>

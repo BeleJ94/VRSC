@@ -3073,4 +3073,6 @@ Graisser les articulations',
     'notify.days_late' => 'Retard (j)',
     'notify.life_pct' => 'Durée de vie atteinte (%)',
     'notify.excess_pct' => 'Écart (%)',
+    'finance.to_justify_col' => 'À justifier',
+    'finance.paid_on' => 'Payé le',
 ];

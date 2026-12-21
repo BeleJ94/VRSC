@@ -109,6 +109,9 @@ final class SupplierInvoiceVatTest extends DatabaseTestCase
         $home = $this->http($session, 'GET', '/finance')->body;
         self::assertStringContainsString('Échéances fournisseurs', $home);
         self::assertStringContainsString('Dans 3 j', $home);
+        // Les chiffres d'échéance ouvrent leur détail en fenêtre à partir des lignes jointes à la page.
+        self::assertStringContainsString('data-report="fin-rep-overdue"', $home);
+        self::assertStringContainsString('<script type="application/json" id="fin-rep-overdue">', $home);
         $bell = json_decode($this->http($session, 'GET', '/notifications', [], self::AJAX)->body, true);
         self::assertContains('invoices_overdue', array_column($bell['items'] ?? $bell, 'key'));
         // La notification porte ses lignes : elles s'ouvrent en fenêtre (fiche courte s'il n'y en a qu'une), sans quitter la page.

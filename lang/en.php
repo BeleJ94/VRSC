@@ -3053,4 +3053,6 @@ Grease the joints',
     'notify.days_late' => 'Late (d)',
     'notify.life_pct' => 'Life reached (%)',
     'notify.excess_pct' => 'Excess (%)',
+    'finance.to_justify_col' => 'To justify',
+    'finance.paid_on' => 'Paid on',
 ];

@@ -3,7 +3,28 @@
  * Tableau de bord financier : à vérifier, à payer, impayés fournisseurs, engagements, avances à justifier, caisses.
  * @var array $summary  @var array $toPay  @var array $unpaid  @var array $advances  @var array $registers  @var array $dueAlerts
  */
+// Détail des chiffres, ouvert en fenêtre : tableau avec export s'il y a plusieurs lignes, fiche courte s'il n'y en a qu'une.
+$invoiceReport = static function (string $title, array $rows, string $page): array {
+    return ['title' => $title, 'subtitle' => '', 'icon' => 'calendar-clock',
+        'headers' => [t('fields.invoice_number'), t('fields.supplier_id'), t('fields.site_id'), t('fields.due_date'), t('notify.days_late'), t('finance.unpaid')],
+        'types' => ['text', 'text', 'text', 'text', 'num', 'money'],
+        'rows' => array_map(static fn (array $i): array => [$i['invoice_number'], $i['supplier'], $i['site'], format_date($i['due_date'] ?? $i['invoice_date']), max(0, (int) $i['overdue_days']), (float) $i['unpaid']], $rows),
+        'links' => array_map(static fn (array $i): string => url('/finance/invoices/' . $i['id']), $rows), 'page' => $page];
+};
+// dueAlerts() trie par retard décroissant : les factures échues viennent d'abord.
+$reports = [
+    'fin-rep-overdue' => $invoiceReport(t('finance.due_overdue'), array_slice($dueAlerts['items'], 0, $dueAlerts['overdue_count']), url('/finance/invoices', ['due' => 'overdue'])),
+    'fin-rep-soon' => $invoiceReport(t('finance.due_soon', ['days' => \App\Repositories\FinanceRepository::DUE_SOON_DAYS]), array_slice($dueAlerts['items'], $dueAlerts['overdue_count']), url('/finance/invoices', ['due' => 'soon'])),
+    'fin-rep-advances' => ['title' => t('finance.kpi_advances'), 'subtitle' => '', 'icon' => 'hand-coins',
+        'headers' => [t('fields.reference'), t('fields.beneficiary'), t('fields.site_id'), t('finance.paid_on'), t('fields.amount'), t('finance.to_justify_col')],
+        'types' => ['text', 'text', 'text', 'text', 'money', 'money'],
+        'rows' => array_map(static fn (array $p): array => [$p['reference'], $p['beneficiary'], $p['site'], format_date($p['paid_at']), (float) $p['amount'], (float) $p['to_justify']], $advances),
+        'links' => array_map(static fn (array $p): string => url('/finance/payments/' . $p['id']), $advances), 'page' => url('/finance/payments', ['to_justify' => 1])],
+];
+$open = static fn (string $id): string => $reports[$id]['rows'] !== [] ? ' data-report="' . e($id) . '"' : '';
+$payments = static fn (string $status, string $title, int $count): string => $count > 0 ? drill('drill_payments', '/dashboard/drill/payments', $title, ['status' => $status], '/finance/payments', '{!link}') : '';
 ?>
+<?php foreach ($reports as $id => $rep): ?><?php if ($rep['rows'] !== []): ?><script type="application/json" id="<?= e($id) ?>"><?= json_for_html($rep) ?></script><?php endif; ?><?php endforeach; ?>
 <div class="page-header">
     <div class="page-title">
         <span class="page-title__icon"><i data-lucide="landmark"></i></span>
@@ -24,12 +45,12 @@
 <section class="card" id="due-alerts">
     <div class="card__title"><h2><i data-lucide="calendar-clock"></i> <?= e(t('finance.due_alerts')) ?></h2></div>
     <div class="kpis kpis--compact">
-        <a class="kpi<?= $dueAlerts['overdue_count'] > 0 ? ' kpi--alert' : '' ?>" href="<?= e(url('/finance/invoices', ['due' => 'overdue'])) ?>">
+        <a class="kpi<?= $dueAlerts['overdue_count'] > 0 ? ' kpi--alert' : '' ?>" href="<?= e(url('/finance/invoices', ['due' => 'overdue'])) ?>"<?= $open('fin-rep-overdue') ?>>
             <div class="kpi__label"><?= e(t('finance.due_overdue')) ?></div>
             <div class="kpi__value"><?= e((string) $dueAlerts['overdue_count']) ?></div>
             <div class="kpi__hint"><?= e(format_money($dueAlerts['overdue_amount'])) ?></div>
         </a>
-        <a class="kpi<?= $dueAlerts['soon_count'] > 0 ? ' kpi--warn' : '' ?>" href="<?= e(url('/finance/invoices', ['due' => 'soon'])) ?>">
+        <a class="kpi<?= $dueAlerts['soon_count'] > 0 ? ' kpi--warn' : '' ?>" href="<?= e(url('/finance/invoices', ['due' => 'soon'])) ?>"<?= $open('fin-rep-soon') ?>>
             <div class="kpi__label"><?= e(t('finance.due_soon', ['days' => \App\Repositories\FinanceRepository::DUE_SOON_DAYS])) ?></div>
             <div class="kpi__value"><?= e((string) $dueAlerts['soon_count']) ?></div>
             <div class="kpi__hint"><?= e(format_money($dueAlerts['soon_amount'])) ?></div>
@@ -55,17 +76,17 @@
 <?php endif; ?>
 
 <div class="kpis kpis--compact">
-    <a class="kpi<?= (int) $summary['pending_count'] > 0 ? ' kpi--warn' : '' ?>" href="<?= e(url('/finance/payments', ['status' => 'pending'])) ?>">
+    <a class="kpi<?= (int) $summary['pending_count'] > 0 ? ' kpi--warn' : '' ?>" href="<?= e(url('/finance/payments', ['status' => 'pending'])) ?>"<?= $payments('pending', t('finance.kpi_pending'), (int) $summary['pending_count']) ?>>
         <div class="kpi__label"><?= e(t('finance.kpi_pending')) ?></div>
         <div class="kpi__value"><?= e((int) $summary['pending_count']) ?></div>
         <div class="kpi__hint"><?= e(format_money($summary['pending_amount'])) ?></div>
     </a>
-    <a class="kpi<?= (int) $summary['to_pay_count'] > 0 ? ' kpi--alert' : '' ?>" href="<?= e(url('/finance/payments', ['status' => 'approved'])) ?>">
+    <a class="kpi<?= (int) $summary['to_pay_count'] > 0 ? ' kpi--alert' : '' ?>" href="<?= e(url('/finance/payments', ['status' => 'approved'])) ?>"<?= $payments('approved', t('finance.kpi_to_pay'), (int) $summary['to_pay_count']) ?>>
         <div class="kpi__label"><?= e(t('finance.kpi_to_pay')) ?></div>
         <div class="kpi__value"><?= e((int) $summary['to_pay_count']) ?></div>
         <div class="kpi__hint"><?= e(format_money($summary['to_pay_amount'])) ?></div>
     </a>
-    <a class="kpi" href="<?= e(url('/finance/invoices', ['unpaid' => 1])) ?>">
+    <a class="kpi" href="<?= e(url('/finance/invoices', ['unpaid' => 1])) ?>"<?= (float) $summary['unpaid_invoices'] > 0 ? drill('drill_invoices', '/dashboard/drill/invoices', t('finance.kpi_unpaid'), ['unpaid' => '1'], '/finance/invoices', '{!link}') : '' ?>>
         <div class="kpi__label"><?= e(t('finance.kpi_unpaid')) ?></div>
         <div class="kpi__value"><?= e(format_money($summary['unpaid_invoices'])) ?></div>
     </a>
@@ -74,7 +95,7 @@
         <div class="kpi__value"><?= e(format_money($summary['engaged_unpaid'])) ?></div>
         <div class="kpi__hint"><?= e(t('finance.kpi_edb', ['pending' => $summary['edb_pending'], 'open' => $summary['edb_open']])) ?></div>
     </a>
-    <a class="kpi<?= (float) $summary['advances_to_justify'] > 0 ? ' kpi--warn' : '' ?>" href="<?= e(url('/finance/payments', ['to_justify' => 1])) ?>">
+    <a class="kpi<?= (float) $summary['advances_to_justify'] > 0 ? ' kpi--warn' : '' ?>" href="<?= e(url('/finance/payments', ['to_justify' => 1])) ?>"<?= $open('fin-rep-advances') ?>>
         <div class="kpi__label"><?= e(t('finance.kpi_advances')) ?></div>
         <div class="kpi__value"><?= e(format_money($summary['advances_to_justify'])) ?></div>
     </a>
