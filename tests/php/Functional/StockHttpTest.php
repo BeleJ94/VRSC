@@ -63,6 +63,11 @@ final class StockHttpTest extends DatabaseTestCase
             self::assertSame(200, $page->status, $path);
             self::assertStringContainsString('</html>', $page->body, $path);
         }
+        // Fiche article : bande de chiffres ouvrant les tableaux de la page, onglets, enregistrement sans rechargement.
+        $sheet = $this->http($session, 'GET', "/parts/{$this->part}")->body;
+        foreach (['data-ajax-page', 'data-report-table="#part-stocks"', 'data-report-table="#part-moves"', 'id="part-moves"', 'data-pane="replacements"', 'data-pane="compat"', 'stk-qty--in'] as $needle) {
+            self::assertStringContainsString($needle, $sheet, $needle);
+        }
         $statement = $this->json($session, '/stock/data?draw=1&period=' . date('Y-m'));
         self::assertSame([['FLT-100', 'Site KOLWEZI', 10.0, 200.0]], array_map(static fn (array $r) => [$r['reference'], $r['site'], (float) $r['qty_close'], (float) $r['value_close']], $statement['data']));
         self::assertSame(1, $this->json($session, '/stock/data?draw=1&consolidated=1')['recordsTotal']);

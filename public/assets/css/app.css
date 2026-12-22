@@ -2379,3 +2379,14 @@ tr.row-peek:hover > td, tr.row-peek:focus-visible > td { background: var(--surfa
 .risk-strip > .edb-stat[data-report], .risk-strip > .edb-stat[data-drill] { cursor: pointer; }
 .risk-strip > .edb-stat[data-report]:hover, .risk-strip > .edb-stat[data-drill]:hover { background: var(--surface-alt); }
 .risk-strip > .edb-stat:focus-visible { outline: none; box-shadow: inset var(--focus); }
+
+/* Fiche article : chiffres cliquables, sens des mouvements, part de consommation. */
+.stk-strip > .edb-stat[data-report-table] { cursor: pointer; }
+.stk-strip > .edb-stat[data-report-table]:hover, .stk-strip > .edb-stat[data-report-table]:focus-visible { background: var(--surface-alt); outline: none; }
+.stk-strip > .edb-stat--off[data-report-table] { cursor: default; background: transparent; }
+.stk-qty--in { color: var(--st-available); }
+.stk-qty--out { color: var(--st-breakdown); }
+.part-share { display: flex; align-items: center; gap: var(--space-2); min-width: 160px; }
+.part-share > .meter { flex: 1; }
+.part-actions { display: inline-flex; align-items: center; gap: var(--space-2); }
+.stk-strip > .edb-stat > em { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

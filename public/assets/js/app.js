@@ -633,10 +633,11 @@
   });
 
   // Tableaux statiques longs (fiches, alertes, rapports) : pagination / tri / recherche côté client.
-  $('table.table').each(function () {
+  // Rejoué sur le contenu remplacé sans rechargement (pm:content), sinon la liste reviendrait entière.
+  function pageStaticTables(root) { $(root).find('table.table').each(function () {
     var $table = $(this);
     var rows = $table.children('tbody').children('tr').length;
-    if (!$table.children('thead').length || rows <= DT_PAGE || $table.is('[data-no-dt]')) return;
+    if (!$table.children('thead').length || rows <= DT_PAGE || $table.is('[data-no-dt]') || $.fn.dataTable.isDataTable(this)) return;
     var numeric = [];
     var unsortable = [];
     $table.find('thead th').each(function (i) {
@@ -656,7 +657,9 @@
       ],
       initComplete: function () { dtSearchPlaceholder(this.api()); }
     });
-  });
+  }); }
+  pageStaticTables(document);
+  $(document).on('pm:content', function (e, root) { if (root) pageStaticTables(root); });
 
   // Filtre par statut sans rechargement : pastilles [data-value] au-dessus d'un tableau dont les lignes portent data-status.
   $('[data-status-filter]').each(function () {
