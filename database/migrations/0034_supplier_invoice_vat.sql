@@ -1,7 +1,9 @@
 -- Factures fournisseurs en lignes avec TVA, devises, notes de crédit / débit, TVA collectée et périodes de TVA
 -- (cahier des charges complémentaire du 09/12/2026, § 1.2).
+-- Le début est rejouable : sur une base où la contrainte chk_sinv_amount n'existait pas, un premier passage
+-- s'était arrêté après la création des trois premières tables.
 
-CREATE TABLE currencies (
+CREATE TABLE IF NOT EXISTS currencies (
     id         INT UNSIGNED NOT NULL AUTO_INCREMENT,
     code       CHAR(3)      NOT NULL,
     name       VARCHAR(60)  NOT NULL,
@@ -10,10 +12,10 @@ CREATE TABLE currencies (
     UNIQUE KEY uq_currencies_code (code)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-INSERT INTO currencies (code, name) VALUES ('USD', 'Dollar américain'), ('CDF', 'Franc congolais'), ('EUR', 'Euro');
+INSERT IGNORE INTO currencies (code, name) VALUES ('USD', 'Dollar américain'), ('CDF', 'Franc congolais'), ('EUR', 'Euro');
 
 -- Taux daté : nombre d'unités de la devise pour 1 unité de la devise de l'application (ex. 1 USD = n CDF).
-CREATE TABLE exchange_rates (
+CREATE TABLE IF NOT EXISTS exchange_rates (
     id            INT UNSIGNED  NOT NULL AUTO_INCREMENT,
     currency_code CHAR(3)       NOT NULL,
     valid_from    DATE          NOT NULL,
@@ -28,7 +30,7 @@ CREATE TABLE exchange_rates (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Taux paramétrés. Le taux est recopié sur chaque ligne de facture : le modifier ne change pas les factures passées.
-CREATE TABLE vat_rates (
+CREATE TABLE IF NOT EXISTS vat_rates (
     id         INT UNSIGNED NOT NULL AUTO_INCREMENT,
     code       VARCHAR(20)  NOT NULL,
     name       VARCHAR(100) NOT NULL,
@@ -40,13 +42,13 @@ CREATE TABLE vat_rates (
     CONSTRAINT chk_vat_rate CHECK (rate >= 0 AND rate <= 100 AND (regime = 'taxable' OR rate = 0))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-INSERT INTO vat_rates (code, name, regime, rate) VALUES
+INSERT IGNORE INTO vat_rates (code, name, regime, rate) VALUES
     ('TVA16', 'TVA 16 %', 'taxable', 16.00),
     ('EXO', 'Exonéré', 'exempt', 0),
     ('NS', 'Non soumis', 'out_of_scope', 0);
 
 -- amount reste le montant TTC à payer, en devise de l'application ; il est négatif pour une note de crédit.
-ALTER TABLE supplier_invoices DROP CONSTRAINT chk_sinv_amount;
+ALTER TABLE supplier_invoices DROP CONSTRAINT IF EXISTS chk_sinv_amount;
 ALTER TABLE supplier_invoices
     ADD COLUMN doc_type         ENUM('invoice','credit_note','debit_note') NOT NULL DEFAULT 'invoice' AFTER id,
     ADD COLUMN parent_id        INT UNSIGNED  NULL AFTER doc_type,
