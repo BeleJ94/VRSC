@@ -188,6 +188,20 @@ final class StockHttpTest extends DatabaseTestCase
         self::assertSame(['submitted', 10.0], [$this->value('SELECT status FROM stock_inventories'), (float) $this->value('SELECT quantity FROM part_stocks')]);
         $page = $this->http($kolwezi, 'GET', "/stock/inventories/$id")->body;
         self::assertStringNotContainsString("counted[{$this->part}]", $page, 'Comptage verrouillé après soumission');
+        // Vue de pilotage des inventaires : parcours, ouverture en fenêtre, liste, synthèse pour l'aperçu PDF / Excel.
+        $board = $this->http($kolwezi, 'GET', '/stock/inventories')->body;
+        foreach (['tr-flow', 'data-report-rows="status=submitted"', 'data-status="submitted"', 'data-gap="1"', 'data-open="#inventory-new"', 'data-sheet-export="pdf"', 'data-sheet-export="excel"', 'id="inv-rep"'] as $needle) {
+            self::assertStringContainsString($needle, $board, $needle);
+        }
+        self::assertStringNotContainsString('data-report-rows="status=approved"', $board, 'rien d\'approuvé : rien à ouvrir');
+        self::assertSame(1, preg_match('#<script type="application/json" id="inv-sheet">(.*?)</script>#s', $board, $found));
+        $synthesis = json_decode($found[1], true, 512, JSON_THROW_ON_ERROR);
+        self::assertSame('1', $synthesis['kpis'][0]['value']);
+        self::assertSame([], $synthesis['sections'][0]['rows'], 'par magasin : inventaires approuvés seulement');
+        self::assertSame([1, 1, 1], array_slice($synthesis['sections'][1]['rows'][0], 4, 3), 'lignes, comptés, écarts');
+        self::assertEqualsWithDelta(-12.0, (float) $synthesis['sections'][1]['rows'][0][7], 0.01, 'écart valorisé : 1 unité manquante au coût de l\'article (12)');
+        $viewerBoard = $this->http($this->session($this->admin), 'GET', '/stock/inventories')->body;
+        self::assertStringContainsString('id="inv-table"', $viewerBoard);
 
         // Clôture impossible tant qu'un inventaire est en attente sur la période.
         $logistics = $this->session($this->logistics);

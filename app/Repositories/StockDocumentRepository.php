@@ -161,6 +161,9 @@ final class StockDocumentRepository extends Repository
         return $this->db->fetchAll(
             "SELECT i.*, s.name AS site, CONCAT(u.first_name, ' ', u.last_name) AS creator,
                     (SELECT COUNT(*) FROM stock_inventory_lines l WHERE l.inventory_id = i.id) AS line_count,
+                    (SELECT COUNT(*) FROM stock_inventory_lines l WHERE l.inventory_id = i.id AND l.qty_counted IS NOT NULL) AS counted_count,
+                    (SELECT COALESCE(SUM((l.qty_counted - l.qty_theoretical) * COALESCE(l.unit_cost, p.unit_cost, 0)), 0)
+                       FROM stock_inventory_lines l JOIN parts p ON p.id = l.part_id WHERE l.inventory_id = i.id AND l.qty_counted IS NOT NULL) AS gap_value,
                     (SELECT COUNT(*) FROM stock_inventory_lines l WHERE l.inventory_id = i.id AND l.qty_counted IS NOT NULL
                         AND l.qty_counted <> l.qty_theoretical) AS gap_count
                FROM stock_inventories i JOIN sites s ON s.id = i.site_id LEFT JOIN users u ON u.id = i.created_by
