@@ -2331,6 +2331,22 @@ a.edb-hero__by:hover { color: var(--accent); text-decoration: none; }
 .risk-tools, .risk-tools > span { display: inline-flex; align-items: center; gap: var(--space-2); }
 .risk-tools > span[hidden] { display: none; }
 [data-panes] .card__title { justify-content: space-between; min-height: 38px; }
+/* État des stocks : chiffres cliquables (filtre du tableau), filtres sur une ligne, mouvements en pastilles. */
+.stk-strip > .edb-stat { font: inherit; text-align: left; background: transparent; }
+.stk-strip > button.edb-stat { cursor: pointer; }
+.stk-strip > button.edb-stat:hover, .stk-strip > button.edb-stat:focus-visible { background: var(--surface-alt); outline: none; }
+.stk-strip > .edb-stat[aria-pressed="true"] { background: var(--accent-soft); box-shadow: inset 0 -2px 0 var(--accent); }
+.stk-strip.is-loading > .edb-stat > strong { opacity: .45; }
+.edb-stat--bad > strong { color: var(--st-breakdown); }
+.edb-stat--warn > strong { color: var(--st-waiting-part); }
+.stk-filters.filters--compact { padding: 0; margin-bottom: var(--space-3); background: transparent; border: 0; align-items: center; }
+.stk-filters .field { min-width: 0; }
+.stk-filters .field[hidden] { display: none; }
+.stk-filters .edb-help { order: 9; }
+.stk-mv { display: inline-block; margin: 1px 10px 1px 0; font-size: .8125rem; color: var(--text-muted); white-space: nowrap; }
+.stk-mv > b { font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text); }
+.stk-mv--in > b { color: var(--st-available); }
+.stk-mv--out > b { color: var(--st-breakdown); }
 /* Référentiels : outils à droite du titre, lignes ouvrant leur fiche. */
 .ref-head .ref-tools { margin-left: auto; flex-wrap: wrap; }
 .ref-head .ref-tools form { margin: 0; }

@@ -1,13 +1,13 @@
 <?php
 /** Onglets du module Stocks. @var string $active */
 $tabs = [
-    'statement' => ['/stock', 'stock.statement'],
-    'journal' => ['/stock/journal', 'stock.journal'],
-    'where' => ['/stock/where', 'stock.where'],
-    'consumption' => ['/stock/consumption', 'stock.consumption'],
-    'transfers' => ['/stock/transfers', 'stock.transfers'],
-    'inventories' => ['/stock/inventories', 'stock.inventories'],
-    'periods' => ['/stock/periods', 'stock.periods'],
+    'statement' => ['/stock', 'stock.tab_statement'],
+    'journal' => ['/stock/journal', 'stock.tab_journal'],
+    'where' => ['/stock/where', 'stock.tab_where'],
+    'consumption' => ['/stock/consumption', 'stock.tab_consumption'],
+    'transfers' => ['/stock/transfers', 'stock.tab_transfers'],
+    'inventories' => ['/stock/inventories', 'stock.tab_inventories'],
+    'periods' => ['/stock/periods', 'stock.tab_periods'],
 ];
 ?>
 <nav class="chips" aria-label="<?= e(t('nav.stock')) ?>">

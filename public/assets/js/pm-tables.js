@@ -282,19 +282,33 @@
             return Number(r.site_id) ? r.site : t('js.stock.sites', { n: r.site });
           } },
           { data: 'qty_open', title: t('js.stock.open'), className: 'dt-right', text: function (r) { return num(r.qty_open); } },
-          { data: 'receipts', title: t('js.stock.receipts'), className: 'dt-right', text: function (r) { return Number(r.receipts) ? num(r.receipts) : ''; } },
-          { data: 'returns', title: t('js.stock.returns'), className: 'dt-right', text: function (r) { return Number(r.returns) ? num(r.returns) : ''; } },
-          { data: 'issues', title: t('js.stock.issues'), className: 'dt-right', text: function (r) { return Number(r.issues) ? num(r.issues) : ''; } },
-          { data: 'transfers', title: t('js.stock.transfers'), className: 'dt-right', text: function (r) { return Number(r.transfers) ? num(r.transfers) : ''; } },
-          { data: 'adjustments', title: t('js.stock.adjustments'), className: 'dt-right', text: function (r) { return Number(r.adjustments) ? num(r.adjustments) : ''; } },
+          // À l'écran, les mouvements non nuls tiennent dans une colonne ; les exports gardent une colonne par nature.
+          { data: 'moves', title: t('js.stock.moves'), orderable: false, export: false, html: function (r) {
+            var signed = function (v) { return (Number(v) > 0 ? '+' : '−') + num(Math.abs(Number(v))); };
+            var parts = [['receipts', t('js.stock.receipts')], ['returns', t('js.stock.returns')], ['issues', t('js.stock.issues')], ['transfers', t('js.stock.transfers')], ['adjustments', t('js.stock.adjustments')]].filter(function (k) { return Number(r[k[0]]); }).map(function (k) {
+              var v = k[0] === 'issues' ? -Math.abs(Number(r.issues)) : Number(r[k[0]]);
+              return '<span class="stk-mv' + (v > 0 ? ' stk-mv--in' : ' stk-mv--out') + '"><b>' + esc(signed(v)) + '</b> ' + esc(k[1]) + '</span>';
+            });
+            if (Number(r.in_transit)) parts.push('<span class="stk-mv"><b>' + esc(num(r.in_transit)) + '</b> ' + esc(t('js.stock.transit_n')) + '</span>');
+            return parts.join('');
+          }, text: function () { return ''; } },
+          { data: 'receipts', title: t('js.stock.receipts'), className: 'dt-right', screen: false, text: function (r) { return Number(r.receipts) ? num(r.receipts) : ''; } },
+          { data: 'returns', title: t('js.stock.returns'), className: 'dt-right', screen: false, text: function (r) { return Number(r.returns) ? num(r.returns) : ''; } },
+          { data: 'issues', title: t('js.stock.issues'), className: 'dt-right', screen: false, text: function (r) { return Number(r.issues) ? num(r.issues) : ''; } },
+          { data: 'transfers', title: t('js.stock.transfers'), className: 'dt-right', screen: false, text: function (r) { return Number(r.transfers) ? num(r.transfers) : ''; } },
+          { data: 'adjustments', title: t('js.stock.adjustments'), className: 'dt-right', screen: false, text: function (r) { return Number(r.adjustments) ? num(r.adjustments) : ''; } },
           { data: 'qty_close', title: t('js.stock.close'), className: 'dt-right', html: function (r) {
             var low = Number(r.min_quantity) > 0 && Number(r.qty_close) < Number(r.min_quantity);
-            return '<strong' + (low ? ' class="overdue"' : '') + '>' + esc(num(r.qty_close)) + '</strong> ' + esc(r.unit)
-              + (Number(r.min_quantity) ? '<br><span class="muted">' + esc(t('js.min_short')) + ' ' + esc(num(r.min_quantity)) + '</span>' : '')
-              + (Number(r.max_quantity) ? '<br><span class="muted">' + esc(t('js.max_short')) + ' ' + esc(num(r.max_quantity)) + '</span>' : '')
-              + (Number(r.surplus_qty) > 0 ? '<br><span class="badge badge--high">' + esc(t('js.stock.surplus')) + ' +' + esc(num(r.surplus_qty)) + '</span>' : '');
+            var out = Number(r.qty_close) <= 0;
+            var limits = [Number(r.min_quantity) ? t('js.min_short') + ' ' + num(r.min_quantity) : '', Number(r.max_quantity) ? t('js.max_short') + ' ' + num(r.max_quantity) : ''].filter(Boolean).join(' · ');
+            // Le seuil n'est rappelé que lorsqu'il explique une alerte ; sinon il reste en info-bulle.
+            var flag = out ? '<span class="chip chip--bad">' + esc(t('js.stock.out')) + '</span>'
+              : low ? '<span class="chip chip--warn">' + esc(limits) + '</span>'
+              : Number(r.surplus_qty) > 0 ? '<span class="chip chip--warn">' + esc(t('js.stock.surplus')) + ' +' + esc(num(r.surplus_qty)) + '</span>' : '';
+            return '<span title="' + esc(limits) + '"><strong' + (low || out ? ' class="overdue"' : '') + '>' + esc(num(r.qty_close)) + '</strong> ' + esc(r.unit) + '</span>'
+              + (flag ? '<br>' + flag : '');
           }, text: function (r) { return num(r.qty_close); } },
-          { data: 'in_transit', title: t('js.stock.in_transit'), className: 'dt-right', text: function (r) { return Number(r.in_transit) ? num(r.in_transit) : ''; } },
+          { data: 'in_transit', title: t('js.stock.in_transit'), className: 'dt-right', screen: false, text: function (r) { return Number(r.in_transit) ? num(r.in_transit) : ''; } },
           { data: 'value_close', title: t('js.stock.value'), className: 'dt-right', html: function (r) {
             if (r.value_close === null || r.value_close === undefined) {
               return Number(r.qty_close) > 0 ? '<span class="badge badge--waiting_part">' + esc(t('js.stock.value_missing')) + '</span>' : '';

@@ -572,6 +572,8 @@
     var def = definitions[name];
     if (!def) return;
     var rowLink = $table.data('row-link');
+    // Colonnes absentes de l'écran mais gardées dans les exports : screen: false dans la définition, ou data-hide-cols sur le tableau.
+    var hiddenCols = String($table.data('hide-cols') || '').split(',');
 
     $table.addClass('compact');
     tables[name] = $table.DataTable({
@@ -595,6 +597,7 @@
           name: col.data,
           title: col.title,
           orderable: col.orderable !== false,
+          visible: col.screen !== false && hiddenCols.indexOf(col.data) < 0,
           className: col.className || '',
           defaultContent: '',
           render: function (data, type, row) {
@@ -687,7 +690,7 @@
   function refreshFilterState($form) {
     var n = 0;
     $form.find('[data-filter]').each(function () {
-      if (this.type === 'hidden') return;
+      if (this.type === 'hidden' || this.hasAttribute('data-filter-quiet')) return;
       if (this.type === 'checkbox' ? this.checked : this.value !== '') n++;
     });
     $form.find('[data-filters-count]').text(n ? t('js.dt.active_filters', { n: n }) : '').prop('hidden', !n);
@@ -713,7 +716,7 @@
     var $form = $(this).closest('form');
     $form.find('[data-filter]').each(function () {
       if (this.type === 'checkbox') this.checked = false;
-      else if (this.type !== 'hidden') this.value = '';
+      else if (this.type !== 'hidden' && !this.hasAttribute('data-filter-quiet')) this.value = '';
     });
     refreshFilterState($form);
     var name = $form.data('filters-for');
@@ -1748,9 +1751,55 @@
   // ---------------------------------------------------------------- Indicateurs cliquables → filtre du tableau
   $(document).on('click', '[data-set-filter]', function () {
     var $select = $('form.filters [name="' + this.dataset.setFilter + '"]');
-    $select.val(this.dataset.value).trigger('change');
+    // Un second clic sur l'indicateur actif retire le filtre.
+    $select.val($select.val() === this.dataset.value ? '' : this.dataset.value).trigger('change');
     var table = document.querySelector('.card table[data-table]');
-    if (table) table.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (table && table.getBoundingClientRect().top > window.innerHeight * 0.7) table.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+
+  // ---------------------------------------------------------------- État des stocks : bande de chiffres tenue à jour sans rechargement
+  $('[data-stock-summary]').each(function () {
+    var box = this;
+    var $form = $('form[data-filters-for="stock_statement"]');
+    var pending = null;
+    function pressed() {
+      var level = $form.find('[name="level"]').val();
+      box.querySelectorAll('[data-set-filter]').forEach(function (el) { el.setAttribute('aria-pressed', el.dataset.value === level ? 'true' : 'false'); });
+    }
+    function query() {
+      var out = {};
+      $form.find('[data-filter]').each(function () { if (this.value !== '') out[this.name] = this.value; });
+      return out;
+    }
+    function refresh() {
+      var params = query();
+      if (window.history && history.replaceState) history.replaceState(null, '', window.location.pathname + ($.param(params) ? '?' + $.param(params) : ''));
+      if (pending) pending.abort();
+      box.classList.add('is-loading');
+      pending = $.getJSON(box.getAttribute('data-stock-summary'), { period: params.period, site_id: params.site_id }).done(function (res) {
+        (res.tiles || []).forEach(function (tile) {
+          var el = box.querySelector('[data-stock-tile="' + tile.key + '"]');
+          if (!el) return;
+          el.className = 'edb-stat' + (tile.tone ? ' edb-stat--' + tile.tone : '');
+          el.querySelector('strong').textContent = tile.value;
+          var hint = el.querySelector('em');
+          hint.textContent = tile.hint;
+          hint.hidden = !tile.hint;
+        });
+        $('[data-stock-closed]').prop('hidden', !res.closed);
+        // Le titre des exports suit la période affichée.
+        $('[data-export-table="stock_statement"]').each(function () {
+          this.dataset.exportTitle = this.dataset.exportTitle.replace(/\d{4}-\d{2}$/, res.period);
+        });
+      }).always(function () { box.classList.remove('is-loading'); });
+    }
+    $form.on('change', '[data-filter]', function () {
+      pressed();
+      if (this.name === 'level') { var p = query(); if (window.history && history.replaceState) history.replaceState(null, '', window.location.pathname + ($.param(p) ? '?' + $.param(p) : '')); return; }
+      if (this.name === 'period' && !this.value) return;
+      refresh();
+    });
+    $form.on('click', '[data-filters-reset]', function () { setTimeout(function () { pressed(); refresh(); }, 0); });
   });
 
   // ---------------------------------------------------------------- Impression et envoi automatique des sélecteurs

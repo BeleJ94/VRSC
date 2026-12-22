@@ -1,18 +1,17 @@
 <?php
 /**
- * Fiche de magasin (par site) et état consolidé (tous sites) sur une période mensuelle.
- * @var array $sites  @var array $summary  @var array $filters  @var bool $closed
+ * État des stocks sur une période mensuelle : bande de chiffres (clic = filtre du tableau), filtres sur une ligne,
+ * tableau réduit à l'essentiel. Chiffres et tableau se mettent à jour sans rechargement (voir [data-stock-summary] dans app.js).
+ * @var array $sites  @var list<array{key: string, label: string, value: string, hint: string, tone: string}> $tiles
+ * @var array $filters  @var bool $closed
  */
+$levels = \App\Repositories\StockLedgerRepository::LEVELS;
 ?>
 <div class="page-header">
     <div class="page-title">
         <span class="page-title__icon"><i data-lucide="warehouse"></i></span>
         <div>
-            <h1><?= e(t('nav.stock')) ?></h1>
-            <div class="page-title__meta">
-                <span><?= e(t('stock.subtitle')) ?></span>
-                <?php if ($closed): ?><span class="badge badge--neutral"><?= e(t('stock.period_closed')) ?></span><?php endif; ?>
-            </div>
+            <h1><?= e(t('nav.stock')) ?> <span class="badge badge--neutral" data-stock-closed<?= $closed ? '' : ' hidden' ?>><?= e(t('stock.period_closed')) ?></span></h1>
         </div>
     </div>
     <div class="page-header__actions">
@@ -24,58 +23,58 @@
 </div>
 <?= $view->partial('stock/_tabs', ['active' => 'statement']) ?>
 
-<div class="kpis kpis--compact">
-    <div class="kpi kpi--hero">
-        <div class="kpi__label"><?= e(t('stock.kpi_value')) ?></div>
-        <div class="kpi__value"><?= e(format_money($summary['value_close'] ?? 0)) ?></div>
-        <div class="kpi__hint"><?= (int) ($summary['value_missing'] ?? 0) > 0 ? e(t('stock.kpi_value_missing', ['count' => (int) $summary['value_missing']])) : e(t('stock.kpi_value_hint')) ?></div>
-    </div>
-    <button type="button" class="kpi kpi--button<?= (int) ($summary['out_count'] ?? 0) > 0 ? ' kpi--alert' : '' ?>" data-set-filter="level" data-value="out">
-        <div class="kpi__label"><?= e(t('stock_level.out')) ?></div>
-        <div class="kpi__value"><?= e((int) ($summary['out_count'] ?? 0)) ?></div>
-    </button>
-    <button type="button" class="kpi kpi--button<?= (int) ($summary['low_count'] ?? 0) > 0 ? ' kpi--warn' : '' ?>" data-set-filter="level" data-value="low">
-        <div class="kpi__label"><?= e(t('stock_level.low')) ?></div>
-        <div class="kpi__value"><?= e((int) ($summary['low_count'] ?? 0)) ?></div>
-    </button>
-    <button type="button" class="kpi kpi--button<?= (int) ($summary['surplus_count'] ?? 0) > 0 ? ' kpi--warn' : '' ?>" data-set-filter="level" data-value="surplus">
-        <div class="kpi__label"><?= e(t('stock_level.surplus')) ?></div>
-        <div class="kpi__value"><?= e((int) ($summary['surplus_count'] ?? 0)) ?></div>
-        <div class="kpi__hint"><?= e(t('stock.kpi_surplus_hint', ['amount' => format_money($summary['surplus_value'] ?? 0)])) ?></div>
-    </button>
-    <a class="kpi" href="<?= e(url('/stock/transfers', ['status' => 'shipped'])) ?>">
-        <div class="kpi__label"><?= e(t('stock.kpi_transit')) ?></div>
-        <div class="kpi__value"><?= e(format_qty($summary['in_transit'] ?? 0)) ?></div>
-        <div class="kpi__hint"><?= e(t('stock.kpi_transit_hint')) ?></div>
-    </a>
+<div class="risk-strip stk-strip" data-stock-summary="<?= e(url('/stock/summary')) ?>">
+    <?php foreach ($tiles as $tile): ?>
+        <?php $tone = $tile['tone'] !== '' ? ' edb-stat--' . $tile['tone'] : ''; ?>
+        <?php if (in_array($tile['key'], $levels, true)): ?>
+            <button type="button" class="edb-stat<?= e($tone) ?>" data-stock-tile="<?= e($tile['key']) ?>" data-set-filter="level" data-value="<?= e($tile['key']) ?>" aria-pressed="<?= $filters['level'] === $tile['key'] ? 'true' : 'false' ?>">
+        <?php elseif ($tile['key'] === 'transit'): ?>
+            <a class="edb-stat<?= e($tone) ?>" data-stock-tile="transit" href="<?= e(url('/stock/transfers', ['status' => 'shipped'])) ?>">
+        <?php else: ?>
+            <div class="edb-stat<?= e($tone) ?>" data-stock-tile="<?= e($tile['key']) ?>">
+        <?php endif; ?>
+            <span><?= e($tile['label']) ?></span>
+            <strong><?= e($tile['value']) ?></strong>
+            <em<?= $tile['hint'] === '' ? ' hidden' : '' ?>><?= e($tile['hint']) ?></em>
+        <?= in_array($tile['key'], $levels, true) ? '</button>' : ($tile['key'] === 'transit' ? '</a>' : '</div>') ?>
+    <?php endforeach; ?>
 </div>
 
-<section class="card">
-    <form class="filters" data-filters-for="stock_statement">
-        <?= $view->partial('partials/site_filter', ['sites' => $sites, 'selected' => $filters['site_id']]) ?>
+<section class="card po-card">
+    <form class="filters stk-filters" data-filters-for="stock_statement">
         <div class="field">
-            <label for="filter-period"><?= e(t('fields.period')) ?></label>
-            <input id="filter-period" type="month" name="period" class="input" value="<?= e($filters['period']) ?>" max="<?= e(date('Y-m')) ?>" data-filter>
+            <label class="sr-only" for="filter-period"><?= e(t('fields.period')) ?></label>
+            <input id="filter-period" type="month" name="period" class="input" value="<?= e($filters['period']) ?>" max="<?= e(date('Y-m')) ?>" required data-filter data-filter-quiet>
         </div>
-        <div class="field">
-            <label for="filter-view"><?= e(t('stock.view')) ?></label>
-            <select id="filter-view" name="consolidated" class="input" data-filter>
-                <option value=""><?= e(t('stock.view_by_site')) ?></option>
-                <option value="1"<?= $filters['consolidated'] ? ' selected' : '' ?>><?= e(t('stock.view_consolidated')) ?></option>
-            </select>
-        </div>
-        <div class="field">
-            <label for="filter-level"><?= e(t('stock.level')) ?></label>
-            <select id="filter-level" name="level" class="input" data-filter>
-                <option value=""><?= e(t('common.all')) ?></option>
-                <?php foreach (\App\Repositories\StockLedgerRepository::LEVELS as $level): ?>
+        <?php if (count($sites) > 1): ?>
+            <div class="field">
+                <label class="sr-only" for="filter-site"><?= e(t('fields.site_id')) ?></label>
+                <select id="filter-site" name="site_id" class="input" data-filter>
+                    <option value=""><?= e(t('common.all_sites')) ?></option>
+                    <?php foreach ($sites as $site): ?>
+                        <option value="<?= e($site['id']) ?>"<?= (int) $site['id'] === (int) ($filters['site_id'] ?? 0) ? ' selected' : '' ?>><?= e($site['name']) ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+            <div class="field">
+                <label class="sr-only" for="filter-view"><?= e(t('stock.view')) ?></label>
+                <select id="filter-view" name="consolidated" class="input" data-filter>
+                    <option value=""><?= e(t('stock.view_by_site')) ?></option>
+                    <option value="1"<?= $filters['consolidated'] ? ' selected' : '' ?>><?= e(t('stock.view_consolidated')) ?></option>
+                </select>
+            </div>
+        <?php endif; ?>
+        <div class="field" hidden>
+            <select name="level" data-filter aria-label="<?= e(t('stock.level')) ?>">
+                <option value=""></option>
+                <?php foreach ($levels as $level): ?>
                     <option value="<?= e($level) ?>"<?= $filters['level'] === $level ? ' selected' : '' ?>><?= e(t('stock_level.' . $level)) ?></option>
                 <?php endforeach; ?>
             </select>
         </div>
+        <span class="edb-help" tabindex="0" title="<?= e(t('stock.rule')) ?>" aria-label="<?= e(t('stock.rule')) ?>"><i data-lucide="info"></i></span>
     </form>
     <div class="table-wrap">
-        <table class="display" style="width:100%" data-table="stock_statement" data-source="<?= e(url('/stock/data')) ?>" data-row-link="<?= e(url('/parts/{id}')) ?>"></table>
+        <table class="display" style="width:100%" data-table="stock_statement" data-source="<?= e(url('/stock/data')) ?>" data-row-link="<?= e(url('/parts/{id}')) ?>"<?= count($sites) > 1 ? '' : ' data-hide-cols="site"' ?>></table>
     </div>
-    <p class="hint small"><?= e(t('stock.rule')) ?></p>
 </section>

@@ -35,10 +35,45 @@ final class StockController extends Controller
         return $this->render('stock/index', [
             'title' => t('nav.stock'),
             'sites' => $this->sites->listActive(),
-            'summary' => $this->ledger->statementSummary($from, $to, $siteId),
+            'tiles' => self::tiles($this->ledger->statementSummary($from, $to, $siteId)),
             'filters' => ['site_id' => $siteId, 'period' => $period, 'consolidated' => $request->string('consolidated') === '1', 'level' => $request->string('level')],
             'closed' => $siteId !== null && $this->stock->isClosed($siteId, $from),
         ]);
+    }
+
+    /** Bande de chiffres de l'état, recalculée quand la période ou le magasin change. */
+    public function summary(Request $request): Response
+    {
+        $siteId = $this->siteFilter($request);
+        [$period, $from, $to] = self::period($request);
+
+        return $this->json([
+            'period' => $period,
+            'tiles' => self::tiles($this->ledger->statementSummary($from, $to, $siteId)),
+            'closed' => $siteId !== null && $this->stock->isClosed($siteId, $from),
+        ]);
+    }
+
+    /**
+     * Chiffres affichés au-dessus de l'état : libellé, valeur déjà mise en forme, précision éventuelle, ton.
+     * @return list<array{key: string, label: string, value: string, hint: string, tone: string}>
+     */
+    private static function tiles(array $summary): array
+    {
+        $count = static fn (string $key): int => (int) ($summary[$key] ?? 0);
+        $tile = static fn (string $key, string $label, int $n, string $tone, string $hint = ''): array => [
+            'key' => $key, 'label' => $label, 'value' => $n > 0 ? (string) $n : '—', 'hint' => $n > 0 ? $hint : '', 'tone' => $n > 0 ? $tone : 'off',
+        ];
+        $transit = (float) ($summary['in_transit'] ?? 0);
+
+        return [
+            ['key' => 'value', 'label' => t('stock.kpi_value'), 'value' => format_money($summary['value_close'] ?? 0),
+                'hint' => $count('value_missing') > 0 ? t('stock.kpi_value_missing', ['count' => $count('value_missing')]) : '', 'tone' => ''],
+            $tile('out', t('stock_level.out'), $count('out_count'), 'bad'),
+            $tile('low', t('stock_level.low'), $count('low_count'), 'warn'),
+            $tile('surplus', t('stock_level.surplus'), $count('surplus_count'), 'warn', format_money($summary['surplus_value'] ?? 0)),
+            ['key' => 'transit', 'label' => t('stock.kpi_transit'), 'value' => $transit > 0 ? format_qty($transit) : '—', 'hint' => '', 'tone' => $transit > 0 ? '' : 'off'],
+        ];
     }
 
     public function data(Request $request): Response

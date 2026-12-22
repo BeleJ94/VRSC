@@ -150,6 +150,7 @@ return static function (Router $r): void {
     // Stocks multisites : fiche de magasin, état consolidé, journal, transferts (transit), inventaires, clôtures
     $r->get('/stock', [StockController::class, 'index'], ['permission' => 'stock.view']);
     $r->get('/stock/data', [StockController::class, 'data'], ['permission' => 'stock.view']);
+    $r->get('/stock/summary', [StockController::class, 'summary'], ['permission' => 'stock.view']);
     $r->get('/stock/journal', [StockController::class, 'journal'], ['permission' => 'stock.view']);
     $r->get('/stock/journal/data', [StockController::class, 'journalData'], ['permission' => 'stock.view']);
     $r->get('/stock/where', [StockController::class, 'where'], ['permission' => 'stock.view']);

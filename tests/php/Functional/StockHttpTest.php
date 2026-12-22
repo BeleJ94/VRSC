@@ -67,6 +67,13 @@ final class StockHttpTest extends DatabaseTestCase
         self::assertSame([['FLT-100', 'Site KOLWEZI', 10.0, 200.0]], array_map(static fn (array $r) => [$r['reference'], $r['site'], (float) $r['qty_close'], (float) $r['value_close']], $statement['data']));
         self::assertSame(1, $this->json($session, '/stock/data?draw=1&consolidated=1')['recordsTotal']);
         self::assertSame(0, $this->json($session, '/stock/data?draw=1&level=out')['recordsFiltered']);
+        // Bande de chiffres : rendue dans la page et resservie en JSON quand la période ou le magasin change.
+        $page = $this->http($session, 'GET', '/stock?level=low')->body;
+        self::assertStringContainsString('data-stock-tile="low" data-set-filter="level" data-value="low" aria-pressed="true"', $page);
+        $summary = $this->json($session, '/stock/summary?period=' . date('Y-m'));
+        self::assertSame(['value', 'out', 'low', 'surplus', 'transit'], array_column($summary['tiles'], 'key'));
+        self::assertSame([format_money(200), '—', 'off', false], [$summary['tiles'][0]['value'], $summary['tiles'][1]['value'], $summary['tiles'][1]['tone'], $summary['closed']]);
+        self::assertSame(403, $this->http($this->session($this->createUser('technician', [$this->kolwezi])), 'GET', '/stock/summary')->status);
         $journal = $this->json($session, '/stock/journal/data?draw=1&type=receipt');
         self::assertSame(['receipt', 10.0], [$journal['data'][0]['type'], (float) $journal['data'][0]['delta']]);
         self::assertSame(0, $this->json($session, '/stock/journal/data?draw=1&type=out')['recordsFiltered']);
