@@ -1548,6 +1548,15 @@
       .always(function () { button.disabled = false; });
   });
 
+  // Inventaire : l'écart (compté − théorique) s'affiche pendant la saisie ; le serveur refait le calcul à l'enregistrement.
+  $(document).on('input', '[data-inv-count]', function () {
+    var cell = $(this).closest('tr').find('[data-inv-gap]').get(0);
+    if (!cell) return;
+    var gap = this.value === '' ? null : Math.round((Number(this.value) - Number(this.getAttribute('data-inv-count'))) * 100) / 100;
+    cell.className = 'num nowrap' + (gap ? ' tr-late' : (gap === 0 ? ' tr-ok' : ''));
+    cell.textContent = gap === null || isNaN(gap) ? '—' : (gap === 0 ? '0' : (gap > 0 ? '+' : '−') + Core.formatNumber(Math.abs(gap), locale, Math.abs(gap) % 1 ? 2 : 0));
+  });
+
   // Bon de travail PDF
   $(document).on('click', '[data-wo-pdf]', function () {
     var payload = readJson('wo-data');

@@ -2238,6 +2238,7 @@
       if (v === null || v === undefined || v === '') return { text: '—', fontSize: 7.5, color: GREY, alignment: SHEET_NUMERIC[f] ? 'right' : 'left' };
       if (f === 'money') return { text: Core.formatMoney(v, locale), fontSize: 7.5, alignment: 'right' };
       if (f === 'qty' || f === 'int') return { text: qty(v), fontSize: 7.5, alignment: 'right' };
+      if (f === 'delta' && Number(v) === 0) return { text: '0', fontSize: 7.5, alignment: 'right', color: GREY };
       if (f === 'delta') return { text: (Number(v) < 0 ? '−' : '+') + qty(Math.abs(Number(v))), fontSize: 7.5, bold: true, alignment: 'right', color: Number(v) < 0 ? '#B42318' : '#1E7A4C' };
       if (f === 'date' || f === 'datetime') return { text: Core.formatDate(v, locale, f === 'datetime'), fontSize: 7.5, noWrap: true };
       // Les flèches ne sont pas dans la police du PDF.

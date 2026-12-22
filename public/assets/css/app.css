@@ -2455,3 +2455,9 @@ tr.row-peek:hover > td, tr.row-peek:focus-visible > td { background: var(--surfa
 .stk-strip[data-kpis-report] > .is-openable:hover, .stk-strip[data-kpis-report] > .is-openable:focus-visible { background: var(--surface-alt); outline: none; }
 .tr-hint { margin: var(--space-3) 0 0; }
 @media (max-width: 640px) { .tr-flow--log .tr-flow__body > strong { font-size: .8125rem; white-space: normal; } }
+
+/* Fiche d'inventaire. */
+.tr-note--info { border-color: var(--border); background: var(--surface); color: var(--text-muted); }
+.tr-act > .hint { flex: 1 1 320px; margin: 0; align-self: center; }
+.page-header__actions > form { margin: 0; display: inline-flex; }
+.tr-ok { color: var(--st-available); font-weight: 600; }

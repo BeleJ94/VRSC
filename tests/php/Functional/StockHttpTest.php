@@ -183,11 +183,26 @@ final class StockHttpTest extends DatabaseTestCase
 
         $this->http($kolwezi, 'POST', '/stock/inventories', self::CSRF + ['site_id' => $this->kolwezi]);
         $id = (int) $this->value('SELECT id FROM stock_inventories');
-        self::assertStringContainsString("counted[{$this->part}]", $this->http($kolwezi, 'GET', "/stock/inventories/$id")->body);
+        $draft = $this->http($kolwezi, 'GET', "/stock/inventories/$id")->body;
+        self::assertStringContainsString("counted[{$this->part}]", $draft);
+        self::assertStringContainsString('data-inv-count="10"', $draft, 'théorique porté par le champ pour le calcul de l\'écart');
+        self::assertStringContainsString('id="inv-lines" data-no-dt', $draft, 'saisie : toutes les lignes restent dans le formulaire');
         $this->http($kolwezi, 'POST', "/stock/inventories/$id/counts", self::CSRF + ['counted' => [$this->part => '9'], 'justification' => [$this->part => 'Casse'], 'submit' => '1']);
         self::assertSame(['submitted', 10.0], [$this->value('SELECT status FROM stock_inventories'), (float) $this->value('SELECT quantity FROM part_stocks')]);
         $page = $this->http($kolwezi, 'GET', "/stock/inventories/$id")->body;
         self::assertStringNotContainsString("counted[{$this->part}]", $page, 'Comptage verrouillé après soumission');
+        // Fiche d'inventaire : parcours daté, chiffres ouvrant les lignes en écart, description pour l'aperçu PDF / Excel.
+        foreach (['tr-flow--log', 'data-kpis-report="#inv-lines"', 'data-report-rows="gap=1"', 'data-status="gap"', 'data-sheet-export="pdf"', 'data-sheet-export="excel"'] as $needle) {
+            self::assertStringContainsString($needle, $page, $needle);
+        }
+        self::assertSame(1, preg_match('#<script type="application/json" id="inventory-sheet">(.*?)</script>#s', $page, $found));
+        $count = json_decode($found[1], true, 512, JSON_THROW_ON_ERROR);
+        self::assertStringStartsWith('inventaire-INV-', $count['filename']);
+        self::assertSame('1 / 1', $count['kpis'][0]['value']);
+        self::assertCount(1, $count['sections'][0]['rows'], 'une ligne en écart');
+        self::assertSame([10.0, 9.0, -1.0], array_map('floatval', array_slice($count['sections'][0]['rows'][0], 4, 3)), 'théorique, compté, écart');
+        self::assertSame('Casse', $count['sections'][0]['rows'][0][8]);
+        self::assertCount(3, $count['signatures']);
         // Vue de pilotage des inventaires : parcours, ouverture en fenêtre, liste, synthèse pour l'aperçu PDF / Excel.
         $board = $this->http($kolwezi, 'GET', '/stock/inventories')->body;
         foreach (['tr-flow', 'data-report-rows="status=submitted"', 'data-status="submitted"', 'data-gap="1"', 'data-open="#inventory-new"', 'data-sheet-export="pdf"', 'data-sheet-export="excel"', 'id="inv-rep"'] as $needle) {
