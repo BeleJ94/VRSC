@@ -155,6 +155,7 @@ return static function (Router $r): void {
     $r->get('/stock/journal/data', [StockController::class, 'journalData'], ['permission' => 'stock.view']);
     $r->get('/stock/journal/summary', [StockController::class, 'journalSummary'], ['permission' => 'stock.view']);
     $r->get('/stock/where', [StockController::class, 'where'], ['permission' => 'stock.view']);
+    $r->get('/stock/locate', [StockController::class, 'locate'], ['permission' => 'stock.view']);
     $r->get('/stock/consumption', [StockController::class, 'consumption'], ['permission' => 'stock.view']);
     $r->get('/stock/periods', [StockController::class, 'periods'], ['permission' => 'stock.view']);
     $r->post('/stock/periods', [StockController::class, 'closePeriod'], ['permission' => 'stock.close']);

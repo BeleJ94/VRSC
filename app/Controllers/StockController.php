@@ -172,6 +172,14 @@ final class StockController extends Controller
         return $this->render('stock/where', ['title' => t('stock.where'), 'q' => $q, 'rows' => $this->analysis->where($q)]);
     }
 
+    /** Ancienne adresse de « Où trouver » : renvoie vers /stock/where en gardant la recherche. */
+    public function locate(Request $request): Response
+    {
+        $q = trim((string) $request->string('q'));
+
+        return $this->redirect('/stock/where' . ($q !== '' ? '?q=' . rawurlencode($q) : ''));
+    }
+
     /** Consommation mensuelle comparée par famille, projet, site ou engin. */
     public function consumption(Request $request): Response
     {

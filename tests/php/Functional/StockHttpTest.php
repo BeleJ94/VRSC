@@ -124,6 +124,8 @@ final class StockHttpTest extends DatabaseTestCase
             self::assertStringContainsString($needle, $where, $needle);
         }
         self::assertStringContainsString(e(t('stock.where_none', ['q' => 'ZZZ'])), $this->http($session, 'GET', '/stock/where?q=ZZZ')->body);
+        $locate = $this->http($session, 'GET', '/stock/locate', ['q' => 'FLT 1']);
+        self::assertSame([302, true], [$locate->status, str_ends_with($locate->headers['Location'] ?? '', '/stock/where?q=FLT%201')]);
 
         // Un technicien n'a pas accès au module ; un lecteur consulte mais n'écrit pas.
         self::assertSame(403, $this->http($this->session($this->createUser('technician', [$this->kolwezi])), 'GET', '/stock')->status);
