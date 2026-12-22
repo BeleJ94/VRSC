@@ -68,6 +68,21 @@ final class StockHttpTest extends DatabaseTestCase
         foreach (['data-ajax-page', 'data-report-table="#part-stocks"', 'data-report-table="#part-moves"', 'id="part-moves"', 'data-pane="replacements"', 'data-pane="compat"', 'stk-qty--in'] as $needle) {
             self::assertStringContainsString($needle, $sheet, $needle);
         }
+        // Export de la fiche : boutons et description (identité, chiffres, cinq sections) dans la page.
+        self::assertStringContainsString('data-sheet-export="pdf"', $sheet);
+        self::assertStringContainsString('data-sheet-export="excel"', $sheet);
+        self::assertSame(1, preg_match('#<script type="application/json" id="part-sheet">(.*?)</script>#s', $sheet, $found));
+        $export = json_decode($found[1], true, 512, JSON_THROW_ON_ERROR);
+        self::assertStringStartsWith('fiche-article-', $export['filename']);
+        self::assertCount(5, $export['sections']);
+        self::assertCount(5, $export['kpis']);
+        foreach ($export['sections'] as $section) {
+            self::assertSame(count($section['headers']), count($section['formats']), $section['title']);
+            foreach ($section['rows'] as $row) {
+                self::assertCount(count($section['headers']), $row, $section['title']);
+            }
+        }
+        self::assertNotEmpty($export['sections'][1]['rows'], 'le mouvement saisi figure dans la fiche');
         $statement = $this->json($session, '/stock/data?draw=1&period=' . date('Y-m'));
         self::assertSame([['FLT-100', 'Site KOLWEZI', 10.0, 200.0]], array_map(static fn (array $r) => [$r['reference'], $r['site'], (float) $r['qty_close'], (float) $r['value_close']], $statement['data']));
         self::assertSame(1, $this->json($session, '/stock/data?draw=1&consolidated=1')['recordsTotal']);

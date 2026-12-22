@@ -1529,6 +1529,25 @@
       .always(function () { button.disabled = false; });
   });
 
+  // Fiche (article…) décrite dans la page : PDF présenté en aperçu (téléchargement ou impression ensuite), ou classeur Excel.
+  $(document).on('click', '[data-sheet-export]', function () {
+    var button = this;
+    var kind = button.getAttribute('data-sheet-export');
+    var payload = readJson(button.getAttribute('data-sheet-source'));
+    if (!payload.code) return alertError();
+    button.disabled = true;
+    exportBusy(kind);
+    declareExport(payload.title + ' ' + payload.code, kind)
+      .then(function () {
+        if (kind === 'excel') return loadExcelJs().then(function (ExcelJS) { return Exporter.exportSheetExcel(ExcelJS, payload); });
+        return Promise.resolve(loadLogo()).then(function (logo) {
+          return loadPdfMake().then(function (pdfMake) { return Exporter.exportSheetPdf(pdfMake, payload, logo, locale); });
+        });
+      })
+      .then(null, function () { alertError(); })
+      .always(function () { button.disabled = false; });
+  });
+
   // Bon de travail PDF
   $(document).on('click', '[data-wo-pdf]', function () {
     var payload = readJson('wo-data');

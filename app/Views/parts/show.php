@@ -3,6 +3,7 @@
  * Fiche d'un article : chiffres clés (clic = détail en fenêtre), stock par magasin avec jauge de niveau,
  * puis une carte à onglets (mouvements, remplacements, consommation, compatibilité). Les mouvements et réglages
  * s'enregistrent sans rechargement (voir [data-ajax-page] dans app.js).
+ * @var array $sheet  description de la fiche pour l'export PDF / Excel
  * @var array $part  @var array $stocks  @var array $movements  @var array $compatible  @var array $consumption  @var array $replacements
  */
 $typeIcons = ['part' => 'cog', 'tyre' => 'circle-dot', 'lubricant' => 'droplet', 'filter' => 'filter', 'consumable' => 'box', 'fuel' => 'fuel'];
@@ -34,6 +35,8 @@ $btn = ' role="button" tabindex="0"';
         </div>
     </div>
     <div class="page-header__actions">
+        <button type="button" class="btn" data-sheet-export="pdf" data-sheet-source="part-sheet"><i data-lucide="eye"></i><?= e(t('parts.sheet_pdf')) ?></button>
+        <button type="button" class="btn" data-sheet-export="excel" data-sheet-source="part-sheet"><i data-lucide="file-spreadsheet"></i><?= e(t('common.export_excel')) ?></button>
         <?php if ($currentUser->can('stock.transfer')): ?>
             <a class="btn" href="<?= e(url('/stock/transfers/create', ['part_id' => $part['id']])) ?>"><i data-lucide="arrow-left-right"></i><?= e(t('stock.transfer_new')) ?></a>
         <?php endif; ?>
@@ -43,6 +46,7 @@ $btn = ' role="button" tabindex="0"';
     </div>
 </div>
 <div data-ajax-page hidden></div>
+<script type="application/json" id="part-sheet"><?= json_for_html($sheet) ?></script>
 
 <div class="risk-strip stk-strip">
     <div class="edb-stat<?= $total > 0 ? '' : ' edb-stat--bad' ?>" data-report-table="#part-stocks" data-report-icon="warehouse"<?= $btn ?>>

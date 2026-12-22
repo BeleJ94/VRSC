@@ -74,3 +74,42 @@ test('fiche engin PDF : en-tête, indicateurs, sections et coûts selon les droi
   assert.doesNotMatch(noCost, /COÛTS PAR NATURE/);
   assert.match(noCost, /PRÉVENTIF/);
 });
+
+test('Fiche générique (article) : PDF et classeur à partir de la même description', () => {
+  const p = {
+    title: 'Fiche article', code: 'FLT-AIR', name: 'Filtre à air', subtitle: 'Filtre · 62,00 $ / u', currency: '$', generated: 'Généré le 22/12/2026', confidential: 'Document interne', filename: 'fiche-article-FLT-AIR-20261222',
+    labels: { summary: 'Synthèse', kpis: 'Chiffres clés', identity: 'Article', none: 'Aucun élément', total: 'Total' },
+    kpis: [{ label: 'Stock total', value: '60 u', hint: '4 magasin(s)' }],
+    identity: [['Référence', 'FLT-AIR'], ['Unité', 'u'], ['Type', 'Filtre']],
+    sections: [
+      { title: 'Stock par site', headers: ['Site', 'Quantité', 'Valeur'], formats: [null, 'qty', 'money'], rows: [['Kolwezi', 7, 435.6], ['Likasi', 13, null]], widths: [30, 12, 16], totals: [1, 2] },
+      { title: 'Mouvements', headers: ['Date', 'Type', 'Quantité'], formats: ['datetime', null, 'delta'], rows: [['2026-11-11 10:00:00', 'Sortie', -2], ['2026-06-22 11:21:00', 'Réception', 16]], landscape: true },
+      { title: 'Compatibilité', headers: ['Marque', 'Modèle'], formats: [null, null], rows: [] }
+    ]
+  };
+  const doc = Exporter.sheetDocDefinition(p, '<svg/>', 'fr');
+  const flat = JSON.stringify(doc.content);
+  assert.strictEqual(doc.content[0].columns[0].svg, '<svg/>');
+  assert.match(flat, /FLT-AIR — Filtre à air/);
+  assert.match(flat, /STOCK PAR SITE/);
+  assert.match(flat, /−2/, 'sortie signée');
+  assert.match(flat, /\+16/, 'entrée signée');
+  assert.match(flat, /#B42318/, 'sortie en rouge');
+  assert.match(flat, /Aucun élément/, 'section vide signalée');
+  assert.strictEqual(doc.footer(2, 3).columns[1].text, '2 / 3');
+
+  const ExcelJS = require('../../public/assets/vendor/exceljs.min.js');
+  const wb = Exporter.buildSheetWorkbook(ExcelJS, p);
+  assert.deepStrictEqual(wb.worksheets.map((w) => w.name), ['Synthèse', 'Stock par site', 'Mouvements', 'Compatibilité']);
+  const stock = wb.getWorksheet('Stock par site');
+  assert.strictEqual(stock.getCell('B5').value, 7);
+  assert.strictEqual(stock.getCell('C5').numFmt, '#,##0.00 "$"');
+  assert.strictEqual(stock.getCell('C6').value, null, 'valeur absente : cellule vide');
+  assert.strictEqual(stock.getCell('B7').value.formula, 'SUM(B5:B6)');
+  assert.strictEqual(stock.getCell('A7').value, 'Total');
+  const moves = wb.getWorksheet('Mouvements');
+  assert.ok(moves.getCell('A5').value instanceof Date, 'date native');
+  assert.strictEqual(moves.getCell('C5').value, -2);
+  assert.strictEqual(moves.pageSetup.orientation, 'landscape');
+  assert.strictEqual(wb.getWorksheet('Compatibilité').getCell('A5').value, 'Aucun élément');
+});

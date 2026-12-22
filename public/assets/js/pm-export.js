@@ -2218,6 +2218,206 @@
     return wb;
   }
 
+  // --- Fiche générique (article…) : PDF A4 et classeur Excel à partir d'une même description ---------------
+  // p : { title, code, name, subtitle, currency, generated, confidential, filename, labels: { summary, kpis, identity, none },
+  //       kpis: [{ label, value, hint }], identity: [[libellé, valeur]], sections: [{ title, headers, rows, formats, widths, pdf_widths, landscape }] }
+  // formats par colonne : 'money' | 'qty' | 'delta' (quantité signée) | 'int' | 'date' | 'datetime' | null (texte).
+
+  var SHEET_NUMERIC = { money: 1, qty: 1, delta: 1, int: 1 };
+
+  /** Fiche PDF : bandeau (logo, code, nom), chiffres clés, identité, puis un tableau par section ; pied de page paginé. */
+  function sheetDocDefinition(p, logo, locale) {
+    var NAVY = '#0D5487';
+    var ORANGE = '#F5A369';
+    var GREY = '#5B6573';
+    var LINE = '#DDE1E6';
+    var W = 531;
+    var L = p.labels;
+    function qty(v) { return Core.formatNumber(v, locale, Number(v) % 1 ? 2 : 0); }
+    function cell(v, f) {
+      if (v === null || v === undefined || v === '') return { text: '—', fontSize: 7.5, color: GREY, alignment: SHEET_NUMERIC[f] ? 'right' : 'left' };
+      if (f === 'money') return { text: Core.formatMoney(v, locale), fontSize: 7.5, alignment: 'right' };
+      if (f === 'qty' || f === 'int') return { text: qty(v), fontSize: 7.5, alignment: 'right' };
+      if (f === 'delta') return { text: (Number(v) < 0 ? '−' : '+') + qty(Math.abs(Number(v))), fontSize: 7.5, bold: true, alignment: 'right', color: Number(v) < 0 ? '#B42318' : '#1E7A4C' };
+      if (f === 'date' || f === 'datetime') return { text: Core.formatDate(v, locale, f === 'datetime'), fontSize: 7.5, noWrap: true };
+      // Les flèches ne sont pas dans la police du PDF.
+      return { text: String(v).replace(/\s*→\s*/g, ' > ').replace(/\s*←\s*/g, ' < ').trim(), fontSize: 7.5 };
+    }
+    function heading(text) { return { text: String(text).toUpperCase(), fontSize: 8, bold: true, color: NAVY, characterSpacing: 0.5, margin: [0, 12, 0, 5] }; }
+    function grid(s) {
+      var formats = s.formats || [];
+      return {
+        table: {
+          headerRows: 1, dontBreakRows: true, widths: s.pdf_widths || s.headers.map(function () { return '*'; }),
+          body: [s.headers.map(function (h, i) { return { text: h, bold: true, color: '#FFFFFF', fillColor: NAVY, fontSize: 7, alignment: SHEET_NUMERIC[formats[i]] ? 'right' : 'left' }; })]
+            .concat(s.rows.map(function (r) { return s.headers.map(function (h, i) { return cell(r[i], formats[i]); }); }))
+        },
+        layout: {
+          hLineWidth: function (i, node) { return i === 0 || i === node.table.body.length ? 0 : 0.5; }, vLineWidth: function () { return 0; },
+          hLineColor: function () { return LINE; }, fillColor: function (row) { return row > 0 && row % 2 === 0 ? '#F5F7FA' : null; },
+          paddingTop: function () { return 3; }, paddingBottom: function () { return 3; }
+        }
+      };
+    }
+    var tiles = p.kpis.map(function (k) {
+      return {
+        table: { widths: ['*'], body: [[{ stack: [
+          { text: k.label, fontSize: 6.5, color: GREY, bold: true },
+          { text: k.value, fontSize: 12, bold: true, color: '#1D2733', margin: [0, 2, 0, 1] },
+          { text: k.hint || ' ', fontSize: 6.5, color: GREY }
+        ], margin: [5, 5, 5, 5] }]] },
+        layout: { hLineWidth: function () { return 0.5; }, vLineWidth: function (i) { return i === 0 ? 2 : 0.5; }, hLineColor: function () { return LINE; }, vLineColor: function (i) { return i === 0 ? NAVY : LINE; } }
+      };
+    });
+    // Identité sur deux colonnes de paires libellé / valeur.
+    var half = Math.ceil(p.identity.length / 2);
+    function pairs(list) {
+      return {
+        table: { widths: [86, '*'], body: list.map(function (r) { return [{ text: r[0], color: GREY, fontSize: 7.5 }, { text: String(r[1]), fontSize: 7.5, bold: true }]; }) },
+        layout: { hLineWidth: function (i, node) { return i === 0 || i === node.table.body.length ? 0 : 0.5; }, vLineWidth: function () { return 0; }, hLineColor: function () { return LINE; }, paddingTop: function () { return 2.5; }, paddingBottom: function () { return 2.5; } }
+      };
+    }
+    var content = [
+      { columns: [
+        logo ? { svg: logo, width: 104 } : { text: 'VRSC', fontSize: 18, bold: true, color: NAVY },
+        { stack: [
+          { text: p.title, fontSize: 9, color: GREY, alignment: 'right', bold: true, characterSpacing: 0.5 },
+          { text: p.code + ' — ' + p.name, fontSize: 15, bold: true, color: NAVY, alignment: 'right', margin: [0, 2, 0, 0] },
+          { text: p.subtitle, fontSize: 7.5, color: GREY, alignment: 'right', margin: [0, 2, 0, 0] }
+        ] }
+      ] },
+      { canvas: [{ type: 'line', x1: 0, y1: 0, x2: W, y2: 0, lineWidth: 1.5, lineColor: NAVY }, { type: 'line', x1: 0, y1: 0, x2: 80, y2: 0, lineWidth: 1.5, lineColor: ORANGE }], margin: [0, 6, 0, 10] },
+      { columns: tiles, columnGap: 6 },
+      heading(L.identity),
+      { columns: [pairs(p.identity.slice(0, half)), p.identity.length > half ? pairs(p.identity.slice(half)) : { text: '' }], columnGap: 16 }
+    ];
+    p.sections.forEach(function (s) {
+      var body = s.rows.length ? grid(s) : { text: L.none, color: GREY, fontSize: 8 };
+      // Un titre ne reste jamais seul en bas de page : les courts tableaux sont insécables, les longs gardent leur en-tête répété.
+      if (s.rows.length <= 12) content.push({ stack: [heading(s.title), body], unbreakable: true });
+      else { content.push(heading(s.title)); content.push(body); }
+    });
+    return {
+      pageSize: 'A4',
+      pageMargins: [32, 28, 32, 36],
+      defaultStyle: { fontSize: 8, color: '#1D2733' },
+      info: { title: p.title + ' ' + p.code, author: 'ETHAN VRSC', creator: 'ETHAN VRSC' },
+      footer: function (current, count) {
+        return { columns: [
+          { text: 'ETHAN VRSC · VRSC SARL — ' + (p.confidential || '') + ' · ' + (p.generated || ''), fontSize: 6.5, color: GREY, margin: [32, 12, 0, 0] },
+          { text: current + ' / ' + count, alignment: 'right', fontSize: 6.5, color: GREY, margin: [0, 12, 32, 0] }
+        ] };
+      },
+      content: content
+    };
+  }
+
+  /** Fiche Excel : une feuille de synthèse (chiffres clés, identité) puis une feuille par section, formats natifs, en-tête figé, filtre. */
+  function buildSheetWorkbook(ExcelJS, p) {
+    var L = p.labels;
+    var wb = new ExcelJS.Workbook();
+    wb.creator = 'ETHAN VRSC';
+    wb.title = p.title + ' ' + p.code;
+    var FMT = { money: '#,##0.00 "' + (p.currency || '$') + '"', qty: '#,##0.##', delta: '+#,##0.##;-#,##0.##;0', int: '#,##0', date: 'dd/mm/yyyy', datetime: 'dd/mm/yyyy hh:mm' };
+    var thin = { style: 'thin', color: { argb: 'FFDDE1E6' } };
+    var border = { top: thin, left: thin, bottom: thin, right: thin };
+    function toDate(s) {
+      var d = new Date(String(s).replace(' ', 'T') + (String(s).length <= 10 ? 'T00:00:00' : ''));
+      if (isNaN(d.getTime())) return s;
+      // ExcelJS écrit les dates en UTC : on décale pour retrouver l'heure locale dans le classeur.
+      return new Date(d.getTime() - d.getTimezoneOffset() * 60000);
+    }
+    function sheet(name, landscape) {
+      return wb.addWorksheet(String(name).replace(/[\\/?*[\]:]/g, ' ').slice(0, 31), {
+        views: [{ showGridLines: false }],
+        pageSetup: { orientation: landscape ? 'landscape' : 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 0, paperSize: 9 },
+        headerFooter: { oddFooter: '&8ETHAN VRSC · ' + (p.confidential || '') + '&R&8&P / &N' }
+      });
+    }
+    function banner(ws, title, lastCol) {
+      ws.mergeCells(1, 1, 1, lastCol);
+      var c = ws.getCell(1, 1);
+      c.value = title;
+      c.font = { bold: true, size: 15, color: { argb: 'FF0D5487' } };
+      c.alignment = { vertical: 'middle' };
+      ws.getRow(1).height = 30;
+      ws.mergeCells(2, 1, 2, lastCol);
+      ws.getCell(2, 1).value = p.code + ' — ' + p.name + ' · ' + p.subtitle;
+      ws.getCell(2, 1).font = { size: 9, color: { argb: 'FF5B6573' } };
+    }
+    function table(ws, top, headers, rows, formats, widths) {
+      var head = ws.getRow(top);
+      headers.forEach(function (h, i) {
+        var c = head.getCell(i + 1);
+        c.value = h;
+        c.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+        c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0D5487' } };
+        c.alignment = { vertical: 'middle', wrapText: true, horizontal: SHEET_NUMERIC[formats[i]] ? 'right' : 'left' };
+        c.border = border;
+      });
+      head.height = 20;
+      rows.forEach(function (r, ri) {
+        var row = ws.getRow(top + 1 + ri);
+        headers.forEach(function (h, ci) {
+          var c = row.getCell(ci + 1);
+          var f = formats[ci];
+          var v = r[ci];
+          var blank = v === null || v === undefined || v === '';
+          c.value = blank ? null : (f === 'date' || f === 'datetime' ? toDate(v) : (SHEET_NUMERIC[f] ? Number(v) : v));
+          if (FMT[f]) c.numFmt = FMT[f];
+          if (f === 'delta' && !blank) c.font = { bold: true, color: { argb: Number(v) < 0 ? 'FFB42318' : 'FF1E7A4C' } };
+          c.border = border;
+          if (ri % 2 === 1) c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF5F7FA' } };
+        });
+      });
+      (widths || []).forEach(function (w, i) { ws.getColumn(i + 1).width = w; });
+      return top + 1 + rows.length;
+    }
+    function title(ws, row, text) {
+      ws.getCell(row, 1).value = text;
+      ws.getCell(row, 1).font = { bold: true, color: { argb: 'FF0D5487' } };
+    }
+
+    var s = sheet(L.summary, false);
+    banner(s, p.title + ' — ' + p.code, 3);
+    title(s, 4, L.kpis);
+    var r = table(s, 5, [L.kpis, '', ''], p.kpis.map(function (k) { return [k.label, k.value, k.hint || '']; }), [], [30, 30, 30]) + 1;
+    title(s, r, L.identity);
+    table(s, r + 1, [L.identity, ''], p.identity, []);
+
+    p.sections.forEach(function (sec) {
+      var formats = sec.formats || [];
+      var ws = sheet(sec.title, !!sec.landscape);
+      banner(ws, sec.title, sec.headers.length);
+      ws.views = [{ state: 'frozen', ySplit: 4, showGridLines: false }];
+      var end = table(ws, 4, sec.headers, sec.rows, formats, sec.widths);
+      if (!sec.rows.length) { ws.getCell(5, 1).value = L.none; return; }
+      ws.autoFilter = { from: { row: 4, column: 1 }, to: { row: 4, column: sec.headers.length } };
+      // Ligne de total en formule pour les colonnes désignées.
+      (sec.totals || []).forEach(function (ci) {
+        var letter = columnLetter(ci + 1);
+        var c = ws.getCell(end, ci + 1);
+        c.value = { formula: 'SUM(' + letter + '5:' + letter + (end - 1) + ')' };
+        if (FMT[formats[ci]]) c.numFmt = FMT[formats[ci]];
+      });
+      if ((sec.totals || []).length) {
+        ws.getCell(end, 1).value = L.total;
+        sec.headers.forEach(function (h, i) { var c = ws.getCell(end, i + 1); c.font = { bold: true }; c.border = border; c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE8EEF4' } }; });
+      }
+    });
+    return wb;
+  }
+
+  function exportSheetPdf(pdfMake, payload, logo, locale) {
+    return downloadPdf(pdfMake, sheetDocDefinition(payload, logo, locale), payload.filename + '.pdf');
+  }
+
+  function exportSheetExcel(ExcelJS, payload) {
+    return brandWorkbook(buildSheetWorkbook(ExcelJS, payload)).xlsx.writeBuffer().then(function (buffer) {
+      saveBlob(new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), payload.filename + '.xlsx');
+    });
+  }
+
   function exportEquipmentReportPdf(pdfMake, payload, logo, locale) {
     downloadPdf(pdfMake, equipmentReportDocDefinition(payload, logo, locale), payload.filename + '.pdf');
   }
@@ -2277,6 +2477,10 @@
     equipmentReportDocDefinition: equipmentReportDocDefinition,
     buildEquipmentWorkbook: buildEquipmentWorkbook,
     exportEquipmentReportPdf: exportEquipmentReportPdf,
+    sheetDocDefinition: sheetDocDefinition,
+    buildSheetWorkbook: buildSheetWorkbook,
+    exportSheetPdf: exportSheetPdf,
+    exportSheetExcel: exportSheetExcel,
     exportEquipmentReportExcel: exportEquipmentReportExcel,
     setExcelLogo: setExcelLogo,
     brandWorkbook: brandWorkbook,
