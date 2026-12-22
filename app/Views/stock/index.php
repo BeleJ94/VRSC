@@ -1,9 +1,9 @@
 <?php
 /**
- * État des stocks sur une période mensuelle : bande de chiffres (clic = filtre du tableau), filtres sur une ligne,
+ * État des stocks sur une période mensuelle : bande de chiffres (clic = détail en fenêtre), filtres sur une ligne,
  * tableau réduit à l'essentiel. Chiffres et tableau se mettent à jour sans rechargement (voir [data-stock-summary] dans app.js).
  * @var array $sites  @var list<array{key: string, label: string, value: string, hint: string, tone: string}> $tiles
- * @var array $filters  @var bool $closed
+ * @var array $filters  @var bool $closed  @var array $transit transferts en transit (rapport de la fenêtre de détail)
  */
 $levels = \App\Repositories\StockLedgerRepository::LEVELS;
 ?>
@@ -25,23 +25,29 @@ $levels = \App\Repositories\StockLedgerRepository::LEVELS;
 
 <div class="risk-strip stk-strip" data-stock-summary="<?= e(url('/stock/summary')) ?>">
     <?php foreach ($tiles as $tile): ?>
-        <?php $tone = $tile['tone'] !== '' ? ' edb-stat--' . $tile['tone'] : ''; ?>
-        <?php if (in_array($tile['key'], $levels, true)): ?>
-            <button type="button" class="edb-stat<?= e($tone) ?>" data-stock-tile="<?= e($tile['key']) ?>" data-set-filter="level" data-value="<?= e($tile['key']) ?>" aria-pressed="<?= $filters['level'] === $tile['key'] ? 'true' : 'false' ?>">
-        <?php elseif ($tile['key'] === 'transit'): ?>
-            <a class="edb-stat<?= e($tone) ?>" data-stock-tile="transit" href="<?= e(url('/stock/transfers', ['status' => 'shipped'])) ?>">
-        <?php else: ?>
-            <div class="edb-stat<?= e($tone) ?>" data-stock-tile="<?= e($tile['key']) ?>">
-        <?php endif; ?>
+        <?php
+        $open = match (true) {
+            in_array($tile['key'], $levels, true) => ' data-set-filter="level" data-value="' . e($tile['key']) . '" aria-pressed="' . ($filters['level'] === $tile['key'] ? 'true' : 'false') . '"',
+            $tile['key'] === 'transit' => ' data-report="stk-transit"',
+            default => drill('drill_stock_values', '/dashboard/drill/stock-values', $tile['label'], [], null, '{!link}') . ' data-drill-live="stock_statement"',
+        };
+        ?>
+        <button type="button" class="edb-stat<?= $tile['tone'] !== '' ? ' edb-stat--' . e($tile['tone']) : '' ?>" data-stock-tile="<?= e($tile['key']) ?>"<?= $open ?><?= $tile['tone'] === 'off' ? ' disabled' : '' ?>>
             <span><?= e($tile['label']) ?></span>
             <strong><?= e($tile['value']) ?></strong>
             <em<?= $tile['hint'] === '' ? ' hidden' : '' ?>><?= e($tile['hint']) ?></em>
-        <?= in_array($tile['key'], $levels, true) ? '</button>' : ($tile['key'] === 'transit' ? '</a>' : '</div>') ?>
+        </button>
     <?php endforeach; ?>
 </div>
+<script type="application/json" id="stk-transit"><?= json_encode($transit, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?></script>
 
 <section class="card po-card">
     <form class="filters stk-filters" data-filters-for="stock_statement">
+        <div class="field stk-search">
+            <label class="sr-only" for="stk-search"><?= e(t('common.search')) ?></label>
+            <i data-lucide="search"></i>
+            <input id="stk-search" type="search" class="input" placeholder="<?= e(t('stock.search_placeholder')) ?>" autocomplete="off">
+        </div>
         <div class="field">
             <label class="sr-only" for="filter-period"><?= e(t('fields.period')) ?></label>
             <input id="filter-period" type="month" name="period" class="input" value="<?= e($filters['period']) ?>" max="<?= e(date('Y-m')) ?>" required data-filter data-filter-quiet>
@@ -75,6 +81,6 @@ $levels = \App\Repositories\StockLedgerRepository::LEVELS;
         <span class="edb-help" tabindex="0" title="<?= e(t('stock.rule')) ?>" aria-label="<?= e(t('stock.rule')) ?>"><i data-lucide="info"></i></span>
     </form>
     <div class="table-wrap">
-        <table class="display" style="width:100%" data-table="stock_statement" data-source="<?= e(url('/stock/data')) ?>" data-row-link="<?= e(url('/parts/{id}')) ?>"<?= count($sites) > 1 ? '' : ' data-hide-cols="site"' ?>></table>
+        <table class="display" style="width:100%" data-table="stock_statement" data-source="<?= e(url('/stock/data')) ?>" data-row-link="<?= e(url('/parts/{id}')) ?>" data-search-input="#stk-search"<?= count($sites) > 1 ? '' : ' data-hide-cols="site"' ?>></table>
     </div>
 </section>

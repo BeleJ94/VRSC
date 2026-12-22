@@ -275,13 +275,13 @@
       stock_statement: {
         order: [[0, 'asc']],
         columns: [
-          { data: 'reference', title: t('fields.reference'), html: function (r) {
+          { data: 'reference', title: t('fields.reference'), width: '30%', html: function (r) {
             return '<strong>' + esc(r.reference) + '</strong><br><span class="muted">' + esc(r.name) + '</span>';
           }, text: function (r) { return r.reference + ' – ' + r.name; } },
-          { data: 'site', title: t('fields.site_id'), text: function (r) {
+          { data: 'site', title: t('fields.site_id'), width: '18%', text: function (r) {
             return Number(r.site_id) ? r.site : t('js.stock.sites', { n: r.site });
           } },
-          { data: 'qty_open', title: t('js.stock.open'), className: 'dt-right', text: function (r) { return num(r.qty_open); } },
+          { data: 'qty_open', title: t('js.stock.open'), className: 'dt-right', width: '9%', text: function (r) { return num(r.qty_open); } },
           // À l'écran, les mouvements non nuls tiennent dans une colonne ; les exports gardent une colonne par nature.
           { data: 'moves', title: t('js.stock.moves'), orderable: false, export: false, html: function (r) {
             var signed = function (v) { return (Number(v) > 0 ? '+' : '−') + num(Math.abs(Number(v))); };
@@ -297,19 +297,23 @@
           { data: 'issues', title: t('js.stock.issues'), className: 'dt-right', screen: false, text: function (r) { return Number(r.issues) ? num(r.issues) : ''; } },
           { data: 'transfers', title: t('js.stock.transfers'), className: 'dt-right', screen: false, text: function (r) { return Number(r.transfers) ? num(r.transfers) : ''; } },
           { data: 'adjustments', title: t('js.stock.adjustments'), className: 'dt-right', screen: false, text: function (r) { return Number(r.adjustments) ? num(r.adjustments) : ''; } },
-          { data: 'qty_close', title: t('js.stock.close'), className: 'dt-right', html: function (r) {
+          { data: 'qty_close', title: t('js.stock.close'), className: 'dt-right', width: '13%', html: function (r) {
             var low = Number(r.min_quantity) > 0 && Number(r.qty_close) < Number(r.min_quantity);
             var out = Number(r.qty_close) <= 0;
             var limits = [Number(r.min_quantity) ? t('js.min_short') + ' ' + num(r.min_quantity) : '', Number(r.max_quantity) ? t('js.max_short') + ' ' + num(r.max_quantity) : ''].filter(Boolean).join(' · ');
-            // Le seuil n'est rappelé que lorsqu'il explique une alerte ; sinon il reste en info-bulle.
-            var flag = out ? '<span class="chip chip--bad">' + esc(t('js.stock.out')) + '</span>'
-              : low ? '<span class="chip chip--warn">' + esc(limits) + '</span>'
-              : Number(r.surplus_qty) > 0 ? '<span class="chip chip--warn">' + esc(t('js.stock.surplus')) + ' +' + esc(num(r.surplus_qty)) + '</span>' : '';
-            return '<span title="' + esc(limits) + '"><strong' + (low || out ? ' class="overdue"' : '') + '>' + esc(num(r.qty_close)) + '</strong> ' + esc(r.unit) + '</span>'
-              + (flag ? '<br>' + flag : '');
+            var over = Number(r.surplus_qty) > 0;
+            var tone = out || low ? 'bad' : over ? 'warn' : 'good';
+            // Jauge : stock par rapport au seuil (trait) ; le seuil n'est écrit que lorsqu'il explique une alerte.
+            var min = Number(r.min_quantity);
+            var scale = Math.max(Number(r.qty_close), Number(r.max_quantity) || min * 2, 1);
+            var gauge = min > 0 ? '<span class="stk-gauge stk-gauge--' + tone + '"><span style="width:' + Math.max(0, Math.min(100, Math.round(Number(r.qty_close) / scale * 100))) + '%"></span>'
+              + '<i style="left:' + Math.min(100, Math.round(min / scale * 100)) + '%"></i></span>' : '';
+            var note = out ? t('js.stock.out') : low ? limits : over ? t('js.stock.surplus') + ' +' + num(r.surplus_qty) : '';
+            return '<span class="stk-level" title="' + esc(limits) + '"><span><strong>' + esc(num(r.qty_close)) + '</strong> ' + esc(r.unit) + '</span>' + gauge
+              + (note ? '<small class="stk-level__note stk-level__note--' + tone + '">' + esc(note) + '</small>' : '') + '</span>';
           }, text: function (r) { return num(r.qty_close); } },
           { data: 'in_transit', title: t('js.stock.in_transit'), className: 'dt-right', screen: false, text: function (r) { return Number(r.in_transit) ? num(r.in_transit) : ''; } },
-          { data: 'value_close', title: t('js.stock.value'), className: 'dt-right', html: function (r) {
+          { data: 'value_close', title: t('js.stock.value'), className: 'dt-right', width: '10%', html: function (r) {
             if (r.value_close === null || r.value_close === undefined) {
               return Number(r.qty_close) > 0 ? '<span class="badge badge--waiting_part">' + esc(t('js.stock.value_missing')) + '</span>' : '';
             }

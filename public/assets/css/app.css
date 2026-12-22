@@ -2333,7 +2333,8 @@ a.edb-hero__by:hover { color: var(--accent); text-decoration: none; }
 [data-panes] .card__title { justify-content: space-between; min-height: 38px; }
 /* État des stocks : chiffres cliquables (filtre du tableau), filtres sur une ligne, mouvements en pastilles. */
 .stk-strip > .edb-stat { font: inherit; text-align: left; background: transparent; }
-.stk-strip > button.edb-stat { cursor: pointer; }
+.stk-strip > button.edb-stat { cursor: pointer; border-radius: 0; }
+.stk-strip > button.edb-stat:disabled { cursor: default; }
 .stk-strip > button.edb-stat:hover, .stk-strip > button.edb-stat:focus-visible { background: var(--surface-alt); outline: none; }
 .stk-strip > .edb-stat[aria-pressed="true"] { background: var(--accent-soft); box-shadow: inset 0 -2px 0 var(--accent); }
 .stk-strip.is-loading > .edb-stat > strong { opacity: .45; }
@@ -2341,6 +2342,21 @@ a.edb-hero__by:hover { color: var(--accent); text-decoration: none; }
 .edb-stat--warn > strong { color: var(--st-waiting-part); }
 .stk-filters.filters--compact { padding: 0; margin-bottom: var(--space-3); background: transparent; border: 0; align-items: center; }
 .stk-filters .field { min-width: 0; }
+.stk-search { position: relative; flex: 1 1 220px; max-width: 320px; }
+.stk-search > [data-lucide] { position: absolute; left: 9px; top: 50%; width: 15px; height: 15px; margin-top: -7.5px; color: var(--text-muted); pointer-events: none; }
+.stk-search > .input { width: 100%; padding-left: 30px !important; }
+.stk-strip > .edb-stat { display: grid; grid-template-columns: auto 1fr; align-items: baseline; column-gap: var(--space-2); row-gap: 0; padding: 10px var(--space-4); }
+.stk-strip > .edb-stat > span { grid-column: 1 / -1; }
+.stk-level { display: inline-flex; flex-direction: column; align-items: flex-end; gap: 3px; }
+.stk-gauge { position: relative; display: block; width: 84px; height: 5px; border-radius: 99px; background: #E6E9ED; }
+.stk-gauge > span { display: block; height: 100%; border-radius: inherit; background: var(--st-available); }
+.stk-gauge--bad > span { background: var(--st-breakdown); }
+.stk-gauge--warn > span { background: var(--st-waiting-part); }
+.stk-gauge > i { position: absolute; top: -3px; width: 2px; height: 11px; margin-left: -1px; background: var(--text); opacity: .55; border-radius: 1px; }
+.stk-level__note { font-size: .6875rem; font-weight: 600; white-space: nowrap; }
+.stk-level__note--bad { color: var(--st-breakdown); }
+.stk-level__note--warn { color: var(--st-waiting-part); }
+table[data-table="stock_statement"] td { vertical-align: middle; }
 .stk-filters .field[hidden] { display: none; }
 .stk-filters .edb-help { order: 9; }
 .stk-mv { display: inline-block; margin: 1px 10px 1px 0; font-size: .8125rem; color: var(--text-muted); white-space: nowrap; }

@@ -23,6 +23,7 @@ final class StockController extends Controller
         private readonly StockPeriodService $periods,
         private readonly StockService $stock,
         private readonly StockAnalysisRepository $analysis,
+        private readonly \App\Repositories\StockDocumentRepository $documents,
     ) {
         parent::__construct($ctx);
     }
@@ -36,6 +37,7 @@ final class StockController extends Controller
             'title' => t('nav.stock'),
             'sites' => $this->sites->listActive(),
             'tiles' => self::tiles($this->ledger->statementSummary($from, $to, $siteId)),
+            'transit' => $this->transitReport($siteId),
             'filters' => ['site_id' => $siteId, 'period' => $period, 'consolidated' => $request->string('consolidated') === '1', 'level' => $request->string('level')],
             'closed' => $siteId !== null && $this->stock->isClosed($siteId, $from),
         ]);
@@ -50,8 +52,25 @@ final class StockController extends Controller
         return $this->json([
             'period' => $period,
             'tiles' => self::tiles($this->ledger->statementSummary($from, $to, $siteId)),
+            'transit' => $this->transitReport($siteId),
             'closed' => $siteId !== null && $this->stock->isClosed($siteId, $from),
         ]);
+    }
+
+    /** Transferts expédiés et pas encore réceptionnés : lignes de la fenêtre ouverte par le chiffre « En transit ». */
+    private function transitReport(?int $siteId): array
+    {
+        $rows = $this->documents->transfers('shipped', $siteId);
+
+        return [
+            'title' => t('stock.kpi_transit'), 'subtitle' => '', 'icon' => 'truck',
+            'headers' => [t('stock.voucher'), t('stock.from_site'), t('stock.to_site'), t('fields.reason'), t('approvals.requester'), t('stock.lines'), t('stock.age')],
+            'types' => ['text', 'text', 'text', 'text', 'text', 'num', 'text'],
+            'rows' => array_map(static fn (array $r): array => [$r['reference'], $r['from_site'], $r['to_site'], (string) $r['reason'], (string) $r['requester'],
+                (int) $r['line_count'], t('stock.days', ['n' => (int) $r['age_days']])], $rows),
+            'links' => array_map(static fn (array $r): string => url('/stock/transfers/' . $r['id']), $rows),
+            'page' => url('/stock/transfers', ['status' => 'shipped']),
+        ];
     }
 
     /**

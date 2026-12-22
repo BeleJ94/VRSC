@@ -3061,4 +3061,5 @@ Grease the joints',
     'js.stock.moves' => 'Movements',
     'js.stock.transit_n' => 'in transit',
     'js.stock.out' => 'Out of stock',
+    'stock.search_placeholder' => 'Reference or name',
 ];

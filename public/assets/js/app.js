@@ -575,6 +575,9 @@
     // Colonnes absentes de l'écran mais gardées dans les exports : screen: false dans la définition, ou data-hide-cols sur le tableau.
     var hiddenCols = String($table.data('hide-cols') || '').split(',');
 
+    // data-search-input : la recherche est un champ de la barre de filtres ; le tableau n'a plus de rangée d'outils en tête.
+    var searchInput = $table.data('search-input') ? document.querySelector($table.data('search-input')) : null;
+
     $table.addClass('compact');
     tables[name] = $table.DataTable({
       serverSide: true,
@@ -582,7 +585,7 @@
       searchDelay: 350,
       pageLength: DT_PAGE,
       lengthMenu: DT_LENGTHS,
-      layout: DT_LAYOUT,
+      layout: searchInput ? { topStart: null, topEnd: null, bottomStart: 'info', bottomEnd: ['pageLength', 'paging'] } : DT_LAYOUT,
       autoWidth: false,
       order: def.order,
       language: dtLanguage(),
@@ -597,6 +600,7 @@
           name: col.data,
           title: col.title,
           orderable: col.orderable !== false,
+          width: col.width || null,
           visible: col.screen !== false && hiddenCols.indexOf(col.data) < 0,
           className: col.className || '',
           defaultContent: '',
@@ -613,6 +617,19 @@
       drawCallback: function () { icons(); },
       initComplete: function () { dtSearchPlaceholder(this.api()); }
     });
+  });
+
+  // Champ de recherche placé dans la barre de filtres d'un tableau [data-search-input].
+  $('table[data-table][data-search-input]').each(function () {
+    var table = tables[$(this).data('table')];
+    var input = document.querySelector($(this).data('search-input'));
+    if (!table || !input) return;
+    var timer = null;
+    $(input).on('input', function () {
+      clearTimeout(timer);
+      timer = setTimeout(function () { table.search(input.value).draw(); }, 350);
+    }).on('keydown', function (e) { if (e.key === 'Enter') e.preventDefault(); });
+    $(input).closest('form').on('click', '[data-filters-reset]', function () { input.value = ''; table.search(''); });
   });
 
   // Tableaux statiques longs (fiches, alertes, rapports) : pagination / tri / recherche côté client.
@@ -925,7 +942,7 @@
       },
       columns: def.columns.map(function (col) {
         return {
-          data: col.data, name: col.data, title: col.title, orderable: col.orderable !== false,
+          data: col.data, name: col.data, title: col.title, orderable: col.orderable !== false, visible: col.screen !== false,
           className: col.className || '', defaultContent: '',
           render: function (data, type, row) { return type === 'display' ? Tables.cellHtml(col, row) : Tables.cellText(col, row); }
         };
@@ -1109,6 +1126,8 @@
     e.stopPropagation();
     var spec;
     try { spec = JSON.parse(this.dataset.drill); } catch (err) { return; }
+    // data-drill-live : le détail suit les filtres en cours du tableau nommé (magasin choisi sans rechargement…).
+    if (this.dataset.drillLive) spec.params = $.extend({}, spec.params, filtersFor(this.dataset.drillLive));
     openDetail(spec, this);
   });
   $(document).on('keydown', function (e) {
@@ -1750,11 +1769,18 @@
 
   // ---------------------------------------------------------------- Indicateurs cliquables → filtre du tableau
   $(document).on('click', '[data-set-filter]', function () {
-    var $select = $('form.filters [name="' + this.dataset.setFilter + '"]');
-    // Un second clic sur l'indicateur actif retire le filtre.
-    $select.val($select.val() === this.dataset.value ? '' : this.dataset.value).trigger('change');
+    // Le chiffre ouvre son détail en fenêtre : la liste de la page, avec ses filtres en cours et celui du chiffre.
     var table = document.querySelector('.card table[data-table]');
-    if (table && table.getBoundingClientRect().top > window.innerHeight * 0.7) table.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    var name = table && table.getAttribute('data-table');
+    if (name && definitions[name]) {
+      if (/^(0|—)?$/.test($.trim($(this).find('.kpi__value, strong').first().contents().first().text()))) return;
+      var params = $.extend({}, filtersFor(name));
+      params[this.dataset.setFilter] = this.dataset.value;
+      openDetail({ table: name, source: table.getAttribute('data-source'), title: $.trim($(this).find('.kpi__label, span').first().text()), params: params,
+        page: window.location.pathname + '?' + $.param(params), row: table.getAttribute('data-row-link') || null, chips: [] }, this);
+      return;
+    }
+    $('form.filters [name="' + this.dataset.setFilter + '"]').val(this.dataset.value).trigger('change');
   });
 
   // ---------------------------------------------------------------- État des stocks : bande de chiffres tenue à jour sans rechargement
@@ -1781,12 +1807,15 @@
           var el = box.querySelector('[data-stock-tile="' + tile.key + '"]');
           if (!el) return;
           el.className = 'edb-stat' + (tile.tone ? ' edb-stat--' + tile.tone : '');
+          el.disabled = tile.tone === 'off';
           el.querySelector('strong').textContent = tile.value;
           var hint = el.querySelector('em');
           hint.textContent = tile.hint;
           hint.hidden = !tile.hint;
         });
         $('[data-stock-closed]').prop('hidden', !res.closed);
+        var transit = document.getElementById('stk-transit');
+        if (transit && res.transit) transit.textContent = JSON.stringify(res.transit);
         // Le titre des exports suit la période affichée.
         $('[data-export-table="stock_statement"]').each(function () {
           this.dataset.exportTitle = this.dataset.exportTitle.replace(/\d{4}-\d{2}$/, res.period);

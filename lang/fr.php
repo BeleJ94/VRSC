@@ -3081,4 +3081,5 @@ Graisser les articulations',
     'js.stock.moves' => 'Mouvements',
     'js.stock.transit_n' => 'en transit',
     'js.stock.out' => 'Rupture',
+    'stock.search_placeholder' => 'Référence ou désignation',
 ];
