@@ -115,6 +115,16 @@ final class StockHttpTest extends DatabaseTestCase
         self::assertSame(['receipt', 10.0], [$journal['data'][0]['type'], (float) $journal['data'][0]['delta']]);
         self::assertSame(0, $this->json($session, '/stock/journal/data?draw=1&type=out')['recordsFiltered']);
 
+        // Où trouver : invite sans recherche, chiffres et tableau filtrable dès qu'un article répond, message si rien.
+        $where = $this->http($session, 'GET', '/stock/where')->body;
+        self::assertStringContainsString(t('stock.where_hint'), $where);
+        self::assertStringNotContainsString('id="where-table"', $where);
+        $where = $this->http($session, 'GET', '/stock/where?q=FLT-1')->body;
+        foreach (['id="where-table"', 'data-report-table="#where-table"', 'data-report-rows="served=1"', 'data-status-filter="#where-table"', 'data-status="ok" data-served="1" data-transit="0"', 'Site KOLWEZI', '100 %'] as $needle) {
+            self::assertStringContainsString($needle, $where, $needle);
+        }
+        self::assertStringContainsString(e(t('stock.where_none', ['q' => 'ZZZ'])), $this->http($session, 'GET', '/stock/where?q=ZZZ')->body);
+
         // Un technicien n'a pas accès au module ; un lecteur consulte mais n'écrit pas.
         self::assertSame(403, $this->http($this->session($this->createUser('technician', [$this->kolwezi])), 'GET', '/stock')->status);
         $viewer = $this->session($this->createUser('viewer', [$this->kolwezi]));
