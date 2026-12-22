@@ -110,26 +110,58 @@ final class StockController extends Controller
 
     public function journal(Request $request): Response
     {
+        $filters = $this->journalFilters($request);
+
         return $this->render('stock/journal', [
             'title' => t('stock.journal'),
             'sites' => $this->sites->listActive(),
-            'filters' => ['site_id' => $this->siteFilter($request), 'type' => $request->string('type'), 'from' => self::date($request->string('from')), 'to' => self::date($request->string('to'))],
+            'filters' => $filters,
             'types' => array_merge(StockService::INBOUND, StockService::OUTBOUND, StockService::SIGNED),
+            'tiles' => self::journalTiles($this->ledger->journalSummary($filters)),
         ]);
     }
 
-    public function journalData(Request $request): Response
+    /** Chiffres du journal recalculés quand les filtres changent (sans rechargement de la page). */
+    public function journalSummary(Request $request): Response
     {
-        $dt = DataTableRequest::fromQuery($request->query, StockLedgerRepository::SORTABLE, ['m.moved_on', 'DESC']);
+        return $this->json(['tiles' => self::journalTiles($this->ledger->journalSummary($this->journalFilters($request)))]);
+    }
+
+    /** Filtres du journal lus dans la requête (valeurs inconnues écartées). */
+    private function journalFilters(Request $request): array
+    {
         $types = array_merge(StockService::INBOUND, StockService::OUTBOUND, StockService::SIGNED);
 
-        return $this->json($this->ledger->journal($dt, [
+        return [
             'site_id' => $this->siteFilter($request),
             'type' => in_array($request->string('type'), $types, true) ? $request->string('type') : null,
             'from' => self::date($request->string('from')),
             'to' => self::date($request->string('to')),
             'part_id' => $request->int('part_id'),
-        ]));
+            'direction' => in_array($request->string('direction'), StockLedgerRepository::DIRECTIONS, true) ? $request->string('direction') : null,
+        ];
+    }
+
+    /** @return list<array{key: string, label: string, value: string, hint: string, tone: string}> */
+    private static function journalTiles(array $s): array
+    {
+        $net = $s['in_value'] + $s['out_value'];
+        $signed = static fn (float $v): string => (abs($v) < 0.005 ? '' : ($v > 0 ? '+' : '−')) . format_money(abs($v));
+
+        return [
+            ['key' => 'entries', 'label' => t('stock.entries'), 'value' => format_number($s['entries']), 'hint' => $s['entries'] > 0 ? t('stock.parts_n', ['n' => $s['parts']]) : '', 'tone' => $s['entries'] > 0 ? '' : 'off'],
+            ['key' => 'in', 'label' => t('stock_direction.in'), 'value' => $s['in_count'] > 0 ? format_money($s['in_value']) : '—', 'hint' => $s['in_count'] > 0 ? t('stock.entries_n', ['n' => format_number($s['in_count'])]) : '', 'tone' => $s['in_count'] > 0 ? '' : 'off'],
+            ['key' => 'out', 'label' => t('stock_direction.out'), 'value' => $s['out_count'] > 0 ? format_money(abs($s['out_value'])) : '—', 'hint' => $s['out_count'] > 0 ? t('stock.entries_n', ['n' => format_number($s['out_count'])]) : '', 'tone' => $s['out_count'] > 0 ? '' : 'off'],
+            ['key' => 'net', 'label' => t('stock.net_value'), 'value' => $s['entries'] > 0 ? $signed($net) : '—', 'hint' => '', 'tone' => $s['entries'] > 0 ? ($net < -0.005 ? 'bad' : '') : 'off'],
+            ['key' => 'unvalued', 'label' => t('stock_direction.unvalued'), 'value' => $s['unvalued'] > 0 ? format_number($s['unvalued']) : '—', 'hint' => '', 'tone' => $s['unvalued'] > 0 ? 'bad' : 'off'],
+        ];
+    }
+
+    public function journalData(Request $request): Response
+    {
+        $dt = DataTableRequest::fromQuery($request->query, StockLedgerRepository::SORTABLE, ['m.moved_on', 'DESC']);
+
+        return $this->json($this->ledger->journal($dt, $this->journalFilters($request)));
     }
 
     /** Où trouver un article : stock de chaque magasin du périmètre. */

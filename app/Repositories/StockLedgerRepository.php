@@ -170,31 +170,33 @@ final class StockLedgerRepository extends Repository
     }
 
     /** Journal des mouvements d'un magasin (fiche opérationnelle). */
+    /** Sens d'une écriture : entrée (quantité positive), sortie (négative), écriture sans valeur. */
+    public const DIRECTIONS = ['in', 'out', 'unvalued'];
+
+    /** Chiffres du journal pour les filtres en cours : écritures, entrées et sorties valorisées, écritures sans valeur. */
+    public function journalSummary(array $filters): array
+    {
+        [$scopeSql, $params] = $this->scope->clause('m.site_id');
+        [$where, $fp] = self::journalFilters($filters);
+        $row = $this->db->fetchOne(
+            'SELECT COUNT(*) AS entries, COUNT(DISTINCT m.part_id) AS parts,
+                    COALESCE(SUM(m.delta > 0), 0) AS in_count, COALESCE(SUM(m.delta < 0), 0) AS out_count,
+                    COALESCE(SUM(CASE WHEN m.delta > 0 THEN m.value END), 0) AS in_value,
+                    COALESCE(SUM(CASE WHEN m.delta < 0 THEN m.value END), 0) AS out_value,
+                    COALESCE(SUM(m.value IS NULL), 0) AS unvalued
+               FROM stock_movements m
+              WHERE ' . implode(' AND ', array_merge([$scopeSql], $where)),
+            $params + $fp
+        ) ?? [];
+
+        return ['entries' => (int) ($row['entries'] ?? 0), 'parts' => (int) ($row['parts'] ?? 0), 'in_count' => (int) ($row['in_count'] ?? 0), 'out_count' => (int) ($row['out_count'] ?? 0),
+            'in_value' => (float) ($row['in_value'] ?? 0), 'out_value' => (float) ($row['out_value'] ?? 0), 'unvalued' => (int) ($row['unvalued'] ?? 0)];
+    }
+
     public function journal(DataTableRequest $dt, array $filters): array
     {
         [$scopeSql, $params] = $this->scope->clause('m.site_id');
-        $where = [];
-        $fp = [];
-        if (!empty($filters['site_id'])) {
-            $where[] = 'm.site_id = :f_site';
-            $fp['f_site'] = (int) $filters['site_id'];
-        }
-        if (!empty($filters['type'])) {
-            $where[] = 'm.type = :f_type';
-            $fp['f_type'] = (string) $filters['type'];
-        }
-        if (!empty($filters['from'])) {
-            $where[] = 'm.moved_on >= :f_from';
-            $fp['f_from'] = $filters['from'];
-        }
-        if (!empty($filters['to'])) {
-            $where[] = 'm.moved_on <= :f_to';
-            $fp['f_to'] = $filters['to'];
-        }
-        if (!empty($filters['part_id'])) {
-            $where[] = 'm.part_id = :f_part';
-            $fp['f_part'] = (int) $filters['part_id'];
-        }
+        [$where, $fp] = self::journalFilters($filters);
 
         return $this->paginate(
             $dt,
@@ -217,6 +219,42 @@ final class StockLedgerRepository extends Repository
             $fp,
             ['p.reference', 'p.name', 'm.document_ref', 'm.comment'],
         );
+    }
+
+    /** @return array{0: list<string>, 1: array<string, mixed>} conditions et paramètres des filtres du journal */
+    private static function journalFilters(array $filters): array
+    {
+        $where = [];
+        $fp = [];
+        if (!empty($filters['site_id'])) {
+            $where[] = 'm.site_id = :f_site';
+            $fp['f_site'] = (int) $filters['site_id'];
+        }
+        if (!empty($filters['type'])) {
+            $where[] = 'm.type = :f_type';
+            $fp['f_type'] = (string) $filters['type'];
+        }
+        if (!empty($filters['from'])) {
+            $where[] = 'm.moved_on >= :f_from';
+            $fp['f_from'] = $filters['from'];
+        }
+        if (!empty($filters['to'])) {
+            $where[] = 'm.moved_on <= :f_to';
+            $fp['f_to'] = $filters['to'];
+        }
+        if (!empty($filters['part_id'])) {
+            $where[] = 'm.part_id = :f_part';
+            $fp['f_part'] = (int) $filters['part_id'];
+        }
+        if (($filters['direction'] ?? null) === 'in') {
+            $where[] = 'm.delta > 0';
+        } elseif (($filters['direction'] ?? null) === 'out') {
+            $where[] = 'm.delta < 0';
+        } elseif (($filters['direction'] ?? null) === 'unvalued') {
+            $where[] = 'm.value IS NULL';
+        }
+
+        return [$where, $fp];
     }
 
     /** Quantité en transit (expédiée, pas encore réceptionnée) vers les sites du périmètre, par article. */

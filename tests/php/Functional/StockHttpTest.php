@@ -63,8 +63,20 @@ final class StockHttpTest extends DatabaseTestCase
             self::assertSame(200, $page->status, $path);
             self::assertStringContainsString('</html>', $page->body, $path);
         }
-        // Transferts : sans aucun transfert, ni flux ni tableau.
-        self::assertStringNotContainsString('tr-flow', $this->http($session, 'GET', '/stock/transfers')->body);
+        // Journal : chiffres du périmètre, recalculés par /stock/journal/summary selon les filtres (sens, type, dates).
+        $journal = $this->http($session, 'GET', '/stock/journal')->body;
+        foreach (['data-journal-summary', 'data-journal-tile="entries"', 'data-set-filter="direction"', 'data-table-detail', 'data-search-input="#jr-search"'] as $needle) {
+            self::assertStringContainsString($needle, $journal, $needle);
+        }
+        $tiles = array_column($this->json($session, '/stock/journal/summary')['tiles'], null, 'key');
+        self::assertSame(['1', ''], [$tiles['entries']['value'], $tiles['entries']['tone']]);
+        self::assertStringContainsString('200', $tiles['in']['value'], 'réception de 10 à 20');
+        self::assertSame('off', $tiles['out']['tone']);
+        self::assertSame('off', $this->json($session, '/stock/journal/summary?direction=out')['tiles'][0]['tone']);
+        self::assertSame(0, $this->json($session, '/stock/journal/data?draw=1&direction=out')['recordsFiltered']);
+        self::assertSame(1, $this->json($session, '/stock/journal/data?draw=1&direction=in')['recordsFiltered']);
+        self::assertSame(1, $this->json($session, '/stock/journal/data?draw=1&direction=nimporte')['recordsFiltered'], 'sens inconnu ignoré');
+        // Transferts : sans aucun transfert, ni flux ni tableau.        self::assertStringNotContainsString('tr-flow', $this->http($session, 'GET', '/stock/transfers')->body);
         // Fiche article : bande de chiffres ouvrant les tableaux de la page, onglets, enregistrement sans rechargement.
         $sheet = $this->http($session, 'GET', "/parts/{$this->part}")->body;
         foreach (['data-ajax-page', 'data-report-table="#part-stocks"', 'data-report-table="#part-moves"', 'id="part-moves"', 'data-pane="replacements"', 'data-pane="compat"', 'stk-qty--in'] as $needle) {

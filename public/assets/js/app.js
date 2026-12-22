@@ -1938,6 +1938,35 @@
     $form.on('click', '[data-filters-reset]', function () { setTimeout(function () { pressed(); refresh(); }, 0); });
   });
 
+  // ---------------------------------------------------------------- Journal des mouvements : chiffres recalculés quand les filtres changent
+  $('[data-journal-summary]').each(function () {
+    var box = this;
+    var $form = $('form[data-filters-for="stock_journal"]');
+    var pending = null;
+    function refresh() {
+      var params = {};
+      $form.find('[data-filter]').each(function () { if (this.value !== '') params[this.name] = this.value; });
+      if (window.history && history.replaceState) history.replaceState(null, '', window.location.pathname + ($.param(params) ? '?' + $.param(params) : ''));
+      box.querySelectorAll('[data-set-filter]').forEach(function (el) { el.setAttribute('aria-pressed', el.dataset.value === (params.direction || '') ? 'true' : 'false'); });
+      if (pending) pending.abort();
+      box.classList.add('is-loading');
+      pending = $.getJSON(box.getAttribute('data-journal-summary'), params).done(function (res) {
+        (res.tiles || []).forEach(function (tile) {
+          var el = box.querySelector('[data-journal-tile="' + tile.key + '"]');
+          if (!el) return;
+          el.className = 'edb-stat' + (tile.tone ? ' edb-stat--' + tile.tone : '');
+          el.disabled = tile.tone === 'off';
+          el.querySelector('strong').textContent = tile.value;
+          var hint = el.querySelector('em');
+          hint.textContent = tile.hint;
+          hint.hidden = !tile.hint;
+        });
+      }).always(function () { box.classList.remove('is-loading'); });
+    }
+    $form.on('change', '[data-filter]', refresh);
+    $form.on('click', '[data-filters-reset]', function () { setTimeout(refresh, 0); });
+  });
+
   // ---------------------------------------------------------------- Impression et envoi automatique des sélecteurs
   $(document).on('click', '[data-print]', function () {
     // Les blocs repliés (preuves, circuit d'approbation) s'impriment dépliés.

@@ -2475,3 +2475,8 @@ form.per-cell--todo { margin: 0; padding: 0; }
 .stk-strip > .edb-stat[data-report] { cursor: pointer; }
 .stk-strip > .edb-stat[data-report]:hover, .stk-strip > .edb-stat[data-report]:focus-visible { background: var(--surface-alt); outline: none; }
 .stk-strip > .edb-stat--progress { display: grid; grid-template-columns: 1fr; }
+
+/* Journal des mouvements : période sur une ligne. */
+.field.stk-range { display: flex; flex-direction: row; flex-wrap: nowrap; align-items: center; gap: var(--space-2); }
+.field.stk-range > .input { width: 150px; flex: 0 0 auto; }
+@media (max-width: 640px) { .field.stk-range { flex: 1 1 100%; min-width: 0; } .field.stk-range > .input { flex: 1 1 0; width: auto; min-width: 0; } }

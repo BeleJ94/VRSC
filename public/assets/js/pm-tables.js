@@ -334,21 +334,20 @@
             return r.document_ref ? '<span class="mono">' + esc(r.document_ref) + '</span>' : (r.work_order ? '<span class="mono">' + esc(r.work_order) + '</span>' : '');
           }, text: function (r) { return r.document_ref || r.work_order || ''; } },
           { data: 'part', title: t('fields.reference'), html: function (r) {
-            return '<strong>' + esc(r.part) + '</strong><br><span class="muted">' + esc(r.part_name) + '</span>';
+            return '<strong>' + esc(r.part) + '</strong> <span class="muted">' + esc(r.part_name) + '</span>';
           }, text: function (r) { return r.part + ' – ' + r.part_name; } },
-          { data: 'site', title: t('fields.site_id'), orderable: false },
-          { data: 'type', title: t('fields.type'), text: function (r) { return t('movement.' + r.type); } },
-          { data: 'delta', title: t('fields.quantity'), className: 'dt-right', html: function (r) {
+          { data: 'site', title: t('fields.site_id'), orderable: false, className: 'nowrap' },
+          { data: 'type', title: t('fields.type'), className: 'nowrap', text: function (r) { return t('movement.' + r.type); } },
+          { data: 'delta', title: t('fields.quantity'), html: function (r) {
             var n = Number(r.delta);
-            return '<strong>' + (n > 0 ? '+' : '') + esc(num(n)) + '</strong> ' + esc(r.unit) + '<br><span class="muted">→ ' + esc(num(r.stock_after)) + '</span>';
-          }, text: function (r) { return num(r.delta); } },
-          { data: 'value', title: t('js.stock.value'), className: 'dt-right', text: function (r) {
+            return '<strong class="stk-qty stk-qty--' + (n < 0 ? 'out' : 'in') + '">' + (n > 0 ? '+' : (n < 0 ? '−' : '')) + esc(num(Math.abs(n))) + '</strong> <span class="muted small">' + esc(r.unit) + ' → ' + esc(num(r.stock_after)) + '</span>';
+          }, text: function (r) { return num(r.delta); }, className: 'dt-right nowrap' },
+          { data: 'value', title: t('js.stock.value'), className: 'dt-right nowrap', text: function (r) {
             return r.value === null || r.value === undefined ? t('js.stock.value_missing') : Core.formatMoney(r.value, locale);
           } },
           { data: 'beneficiary', title: t('js.stock.beneficiary'), orderable: false, text: function (r) { return r.beneficiary || ''; } },
-          { data: 'user', title: t('js.user'), orderable: false, html: function (r) {
-            return esc(r.user || '') + (r.comment ? '<br><span class="muted">' + esc(r.comment) + '</span>' : '');
-          }, text: function (r) { return r.user || ''; } }
+          { data: 'user', title: t('js.user'), orderable: false, className: 'nowrap', text: function (r) { return r.user || ''; } },
+          { data: 'comment', title: t('fields.comment'), orderable: false, screen: false, text: function (r) { return r.comment || ''; } }
         ]
       },
 
