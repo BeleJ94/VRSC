@@ -55,6 +55,11 @@ final class VrscFoundationHttpTest extends DatabaseTestCase
         self::assertSame(200, $this->http($session, 'GET', "/references/suppliers/$id/edit")->status);
         $this->http($session, 'POST', "/references/suppliers/$id", self::CSRF + ['code' => 'FRN-9', 'name' => 'Katanga Diesel', 'is_active' => '0']);
         self::assertSame(['Katanga Diesel', 0], [$this->value('SELECT name FROM suppliers'), (int) $this->value('SELECT is_active FROM suppliers')]);
+        // Liste : ligne marquée inactive, fiche au clic et export alimentés par les mêmes lignes.
+        $list = $this->http($session, 'GET', '/references/suppliers')->body;
+        self::assertStringContainsString('data-report-row="ref-rep" data-index="0" data-status="inactive"', $list);
+        self::assertStringContainsString('<script type="application/json" id="ref-rep">', $list);
+        self::assertStringContainsString('data-static-export="excel" data-export-source="ref-rep"', $list);
 
         // Doublon : retour au formulaire avec l'erreur, rien n'est créé.
         $dup = $this->http($session, 'POST', '/references/suppliers', self::CSRF + ['code' => 'FRN-9', 'name' => 'Autre'], ['referer' => 'http://localhost/references/suppliers/create']);

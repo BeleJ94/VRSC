@@ -13,11 +13,13 @@ use App\Domain\ReferenceCatalog;
 final class ReferenceRepository extends Repository
 {
     public const PER_PAGE = 50;
+    /** L'écran des référentiels affiche toute la liste (recherche et tri dans la page). */
+    public const LIST_MAX = 2000;
 
     /**
      * @return array{rows: list<array>, total: int, page: int, pages: int}
      */
-    public function paginateList(string $type, string $search = '', ?int $siteId = null, int $page = 1, bool $activeOnly = false): array
+    public function paginateList(string $type, string $search = '', ?int $siteId = null, int $page = 1, bool $activeOnly = false, int $perPage = self::PER_PAGE): array
     {
         $def = ReferenceCatalog::get($type);
         [$select, $joins] = $this->labels($def);
@@ -36,7 +38,7 @@ final class ReferenceRepository extends Repository
         }
         $whereSql = implode(' AND ', $where);
         $total = (int) $this->db->fetchValue("SELECT COUNT(*) FROM {$def['table']} t WHERE $whereSql", $params);
-        $pages = max(1, (int) ceil($total / self::PER_PAGE));
+        $pages = max(1, (int) ceil($total / $perPage));
         $page = max(1, min($pages, $page));
         $rows = $this->db->fetchAll(
             sprintf(
@@ -45,13 +47,32 @@ final class ReferenceRepository extends Repository
                 $def['table'],
                 $joins,
                 $whereSql,
-                self::PER_PAGE,
-                ($page - 1) * self::PER_PAGE
+                $perPage,
+                ($page - 1) * $perPage
             ),
             $params
         );
 
         return ['rows' => $rows, 'total' => $total, 'page' => $page, 'pages' => $pages];
+    }
+
+    /**
+     * Commandes passées à chaque fournisseur, dans le périmètre de l'utilisateur.
+     * @return array<int, array{orders: int, last_order: ?string}>
+     */
+    public function supplierActivity(): array
+    {
+        [$scopeSql, $params] = $this->scope->clause('o.site_id');
+        $out = [];
+        foreach ($this->db->fetchAll(
+            "SELECT o.supplier_id, COUNT(*) AS orders, MAX(o.ordered_at) AS last_order
+             FROM purchase_orders o WHERE o.status <> 'cancelled' AND $scopeSql GROUP BY o.supplier_id",
+            $params
+        ) as $row) {
+            $out[(int) $row['supplier_id']] = ['orders' => (int) $row['orders'], 'last_order' => $row['last_order']];
+        }
+
+        return $out;
     }
 
     /** Éléments actifs pour une liste déroulante : [id => « CODE – Nom »]. */

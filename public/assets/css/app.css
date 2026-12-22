@@ -2331,6 +2331,11 @@ a.edb-hero__by:hover { color: var(--accent); text-decoration: none; }
 .risk-tools, .risk-tools > span { display: inline-flex; align-items: center; gap: var(--space-2); }
 .risk-tools > span[hidden] { display: none; }
 [data-panes] .card__title { justify-content: space-between; min-height: 38px; }
+/* Référentiels : outils à droite du titre, lignes ouvrant leur fiche. */
+.ref-head .ref-tools { margin-left: auto; flex-wrap: wrap; }
+.ref-head .ref-tools form { margin: 0; }
+tr.row-peek { cursor: pointer; }
+tr.row-peek:hover > td, tr.row-peek:focus-visible > td { background: var(--surface-alt); }
 .risk-strip > .edb-stat > span { white-space: normal; }
 .risk-strip > .edb-stat[data-report], .risk-strip > .edb-stat[data-drill] { cursor: pointer; }
 .risk-strip > .edb-stat[data-report]:hover, .risk-strip > .edb-stat[data-drill]:hover { background: var(--surface-alt); }

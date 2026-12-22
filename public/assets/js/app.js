@@ -980,7 +980,7 @@
     if (rep.rows.length === 1) {
       openPeek({ title: reportText(rep, 0, rep.rows[0][0]), subtitle: rep.title, icon: rep.icon,
         fields: rep.headers.slice(1).map(function (h, i) { return [h, reportText(rep, i + 1, rep.rows[0][i + 1])]; }),
-        url: links[0] || rep.page }, opener);
+        url: links[0] || rep.page, urlLabel: links[0] ? rep.linkLabel : null }, opener);
       return;
     }
     closeDrill();
@@ -1029,6 +1029,19 @@
     e.preventDefault();
     var id = this.getAttribute('data-report');
     openReport($.extend({ id: id }, readJson(id)), this);
+  });
+
+  // Ligne d'un tableau de la page [data-report-row="id"][data-index] : fiche courte de cette ligne.
+  $(document).on('click keydown', '[data-report-row]', function (e) {
+    if (e.type === 'keydown' && e.key !== 'Enter') return;
+    if ($(e.target).closest('a, button, input, select').length) return;
+    var rep = readJson(this.getAttribute('data-report-row'));
+    var i = Number(this.getAttribute('data-index'));
+    if (!rep.rows || !rep.rows[i]) return;
+    var keep = rep.headers.map(function (h, c) { return c === 0 || (rep.rows[i][c] !== '' && rep.rows[i][c] !== null); });
+    var pick = function (list) { return list.filter(function (x, c) { return keep[c]; }); };
+    openReport({ title: rep.title, icon: rep.icon, headers: pick(rep.headers), types: pick(rep.types), rows: [pick(rep.rows[i])],
+      links: [(rep.links || [])[i] || null], linkLabel: rep.linkLabel }, this);
   });
 
   /** Liste servie par le serveur : s'il n'y a qu'un élément, sa fiche courte ; sinon le tableau. */
