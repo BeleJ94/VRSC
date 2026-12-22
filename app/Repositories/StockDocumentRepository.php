@@ -36,6 +36,8 @@ final class StockDocumentRepository extends Repository
         return $this->db->fetchAll(
             "SELECT t.*, fs.name AS from_site, ts.name AS to_site, CONCAT(u.first_name, ' ', u.last_name) AS requester,
                     (SELECT COUNT(*) FROM stock_transfer_lines l WHERE l.transfer_id = t.id) AS line_count,
+                    (SELECT COALESCE(SUM(COALESCE(l.qty_received, l.qty_shipped, l.qty_requested) * COALESCE(l.unit_cost, p.unit_cost, 0)), 0)
+                       FROM stock_transfer_lines l JOIN parts p ON p.id = l.part_id WHERE l.transfer_id = t.id) AS value,
                     DATEDIFF(COALESCE(t.received_at, NOW()), t.requested_at) AS age_days
                FROM stock_transfers t
                JOIN sites fs ON fs.id = t.from_site_id

@@ -63,6 +63,8 @@ final class StockHttpTest extends DatabaseTestCase
             self::assertSame(200, $page->status, $path);
             self::assertStringContainsString('</html>', $page->body, $path);
         }
+        // Transferts : sans aucun transfert, ni flux ni tableau.
+        self::assertStringNotContainsString('tr-flow', $this->http($session, 'GET', '/stock/transfers')->body);
         // Fiche article : bande de chiffres ouvrant les tableaux de la page, onglets, enregistrement sans rechargement.
         $sheet = $this->http($session, 'GET', "/parts/{$this->part}")->body;
         foreach (['data-ajax-page', 'data-report-table="#part-stocks"', 'data-report-table="#part-moves"', 'id="part-moves"', 'data-pane="replacements"', 'data-pane="compat"', 'stk-qty--in'] as $needle) {
@@ -145,6 +147,15 @@ final class StockHttpTest extends DatabaseTestCase
         self::assertSame(403, $this->http($likasi, 'POST', "/stock/transfers/$id/ship", self::CSRF)->status);
         $this->http($kolwezi, 'POST', "/stock/transfers/$id/ship", self::CSRF + ['shipped' => [$this->part => '4']]);
         self::assertSame('shipped', $this->value('SELECT status FROM stock_transfers'));
+        // Vue de pilotage : flux, chiffre « en transit » ouvrant son détail, ligne avec avancement, liste complète quel que soit le statut demandé.
+        $board = $this->http($logistics, 'GET', '/stock/transfers')->body;
+        foreach (['tr-flow', 'data-report-rows="status=shipped"', 'data-status="shipped"', 'data-status-filter="#tr-table"', 'id="tr-rep"', 'data-static-export="pdf"', 'tr-progress'] as $needle) {
+            self::assertStringContainsString($needle, $board, $needle);
+        }
+        self::assertStringNotContainsString('data-report-rows="status=requested"', $board, 'étape vide : rien à ouvrir');
+        $other = $this->http($logistics, 'GET', '/stock/transfers?status=received')->body;
+        self::assertStringContainsString('data-current="received"', $other);
+        self::assertStringContainsString('data-status="shipped"', $other);
         self::assertSame(4.0, (float) $this->json($this->session($this->admin), '/stock/data?draw=1&consolidated=1')['data'][0]['in_transit']);
 
         self::assertStringContainsString("/stock/transfers/$id/receive", $this->http($likasi, 'GET', "/stock/transfers/$id")->body);

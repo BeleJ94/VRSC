@@ -35,7 +35,7 @@ final class StockTransferController extends Controller
 
         return $this->render('stock/transfers', [
             'title' => t('stock.transfers'),
-            'transfers' => $this->documents->transfers($status, $this->siteFilter($request)),
+            'transfers' => $this->documents->transfers(null, $this->siteFilter($request)),
             'status' => $status,
             'canRequest' => $this->user()->can('stock.transfer'),
         ]);
