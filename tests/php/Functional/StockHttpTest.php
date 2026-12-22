@@ -234,6 +234,16 @@ final class StockHttpTest extends DatabaseTestCase
         self::assertSame($lastMonth, $this->value('SELECT period FROM stock_periods'));
         $periods = $this->http($logistics, 'GET', '/stock/periods')->body;
         self::assertStringContainsString('Clôturée', $periods);
+        // Vue de pilotage : grille magasins × mois, chiffres ouvrant leur détail, stock figé à la clôture, export.
+        foreach (['per-grid', 'per-cell--closed', 'data-report="per-rep-closed"', 'data-report="per-rep-open"', 'data-static-export="excel"', 'name="period"'] as $needle) {
+            self::assertStringContainsString($needle, $periods, $needle);
+        }
+        self::assertSame(1, preg_match('#<script type="application/json" id="per-rep-closed">(.*?)</script>#s', $periods, $found));
+        $closedRep = json_decode($found[1], true, 512, JSON_THROW_ON_ERROR);
+        self::assertCount(1, $closedRep['rows']);
+        self::assertEqualsWithDelta(120.0, (float) $closedRep['rows'][0][5], 0.01, 'stock figé en fin de période : 10 unités à 12');
+        // Le magasinier voit la grille mais aucun bouton de clôture.
+        self::assertStringNotContainsString('name="period"', $this->http($kolwezi, 'GET', '/stock/periods')->body);
         self::assertSame(200, $this->http($logistics, 'GET', "/stock?site_id={$this->kolwezi}&period=$lastMonth")->status);
     }
 }

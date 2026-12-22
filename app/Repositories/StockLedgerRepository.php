@@ -245,6 +245,11 @@ final class StockLedgerRepository extends Repository
         ) as $row) {
             $closed[$row['site_id'] . '|' . $row['period']] = $row;
         }
+        // Stock figé à la clôture, par magasin et par période.
+        $values = [];
+        foreach ($this->db->fetchAll('SELECT site_id, period, SUM(value_close) AS value FROM stock_period_balances GROUP BY site_id, period') as $row) {
+            $values[$row['site_id'] . '|' . $row['period']] = (float) $row['value'];
+        }
         $out = [];
         foreach ($sites as $site) {
             for ($i = 1; $i <= $months; $i++) {
@@ -253,6 +258,7 @@ final class StockLedgerRepository extends Repository
                 $out[] = [
                     'site_id' => (int) $site['id'], 'site' => $site['name'], 'period' => $period,
                     'closed_at' => $row['closed_at'] ?? null, 'closed_by_name' => $row['closed_by_name'] ?? null,
+                    'value' => $row !== null ? ($values[$site['id'] . '|' . $period] ?? 0.0) : null,
                 ];
             }
         }
