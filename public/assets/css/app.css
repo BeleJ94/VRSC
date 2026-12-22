@@ -2438,3 +2438,20 @@ tr.row-peek:hover > td, tr.row-peek:focus-visible > td { background: var(--surfa
   .tr-figure + .tr-figure { border-left: 0; border-top: 1px solid var(--border); }
 }
 .tr-reason { max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Bon de transfert : parcours daté, saisie des quantités, écart. */
+.tr-flow--log { margin-bottom: var(--space-3); }
+.tr-flow--log .tr-flow__body > strong { font-size: .9375rem; line-height: 1.35; white-space: nowrap; }
+.tr-flow--log .tr-flow__step.is-done .tr-flow__icon { background: #ECFDF3; color: var(--st-available); }
+.tr-flow--log .tr-flow__step.is-next .tr-flow__icon { background: #FFFAEB; color: var(--st-waiting-part); }
+.tr-flow--log .tr-flow__step.is-next .tr-flow__body > strong { color: var(--st-waiting-part); }
+.tr-flow--log.is-stopped .tr-flow__step.is-empty { opacity: .55; }
+.tr-qty { width: 96px; text-align: right; }
+.tr-act { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-3); margin-top: var(--space-4); padding-top: var(--space-3); border-top: 1px solid var(--border); }
+.tr-act > .field { flex: 1 1 260px; max-width: 520px; margin: 0; }
+.tr-note { display: flex; align-items: center; gap: var(--space-2); margin: 0 0 var(--space-3); padding: var(--space-3) var(--space-4); border: 1px solid #FECDCA; border-radius: var(--radius-lg); background: #FEF3F2; color: var(--st-breakdown); }
+.tr-note svg { width: 16px; height: 16px; flex: none; }
+.stk-strip[data-kpis-report] > .is-openable { cursor: pointer; }
+.stk-strip[data-kpis-report] > .is-openable:hover, .stk-strip[data-kpis-report] > .is-openable:focus-visible { background: var(--surface-alt); outline: none; }
+.tr-hint { margin: var(--space-3) 0 0; }
+@media (max-width: 640px) { .tr-flow--log .tr-flow__body > strong { font-size: .8125rem; white-space: normal; } }

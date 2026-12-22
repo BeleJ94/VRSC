@@ -130,7 +130,7 @@ final class PartController extends Controller
             'generated' => t('dashboard.report_generated', ['date' => format_date(date('Y-m-d H:i:s'), true), 'name' => $this->user()->name()]),
             'confidential' => t('js.drill.confidential'),
             'filename' => 'fiche-article-' . trim((string) preg_replace('/[^A-Za-z0-9-]+/', '-', (string) $part['reference']), '-') . '-' . date('Ymd'),
-            'labels' => ['summary' => t('parts.sheet_summary'), 'kpis' => t('parts.sheet_kpis'), 'identity' => t('parts.section_identity'), 'none' => t('common.none'), 'total' => t('js.total')],
+            'labels' => ['summary' => t('parts.sheet_summary'), 'kpis' => t('parts.sheet_kpis'), 'identity' => t('parts.section_identity'), 'none' => t('common.none'), 'total' => t('js.total'), 'contents' => t('parts.sheet_contents')],
             'kpis' => [
                 ['label' => t('parts.kpi_stock'), 'value' => format_qty($total) . ' ' . $unit, 'hint' => t('js.stock.sites', ['n' => count(array_filter($stocks, static fn (array $s): bool => (float) $s['quantity'] > 0))])],
                 ['label' => t('js.stock.value'), 'value' => format_money($value), 'hint' => ''],

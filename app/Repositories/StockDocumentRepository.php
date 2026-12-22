@@ -74,7 +74,7 @@ final class StockDocumentRepository extends Repository
     public function transferLines(int $transferId): array
     {
         return $this->db->fetchAll(
-            'SELECT l.*, p.reference, p.name, p.unit,
+            'SELECT l.*, p.reference, p.name, p.unit, p.unit_cost AS part_unit_cost,
                     COALESCE(fs.quantity, 0) AS source_quantity, COALESCE(fs.reserved, 0) AS source_reserved
                FROM stock_transfer_lines l
                JOIN stock_transfers t ON t.id = l.transfer_id

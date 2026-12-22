@@ -2297,6 +2297,15 @@
       if (s.rows.length <= 12) content.push({ stack: [heading(s.title), body], unbreakable: true });
       else { content.push(heading(s.title)); content.push(body); }
     });
+    // Bon à signer : une case par signataire (nom, date, signature), jamais coupée entre deux pages.
+    if (p.signatures && p.signatures.length) {
+      content.push({ unbreakable: true, margin: [0, 22, 0, 0], columnGap: 14, columns: p.signatures.map(function (label) {
+        return { stack: [
+          { text: String(label).toUpperCase(), fontSize: 7, bold: true, color: GREY, characterSpacing: 0.5 },
+          { canvas: [{ type: 'rect', x: 0, y: 4, w: 167, h: 58, r: 3, lineWidth: 0.6, lineColor: LINE }] }
+        ] };
+      }) });
+    }
     return {
       pageSize: 'A4',
       pageMargins: [32, 28, 32, 36],
@@ -2378,12 +2387,51 @@
       ws.getCell(row, 1).font = { bold: true, color: { argb: 'FF0D5487' } };
     }
 
-    var s = sheet(L.summary, false);
-    banner(s, p.title + ' — ' + p.code, 3);
-    title(s, 4, L.kpis);
-    var r = table(s, 5, [L.kpis, '', ''], p.kpis.map(function (k) { return [k.label, k.value, k.hint || '']; }), [], [30, 30, 30]) + 1;
-    title(s, r, L.identity);
-    table(s, r + 1, [L.identity, ''], p.identity, []);
+    // Synthèse « direction » : cartes de chiffres clés, identité, puis sommaire cliquable vers chaque feuille.
+    var s = sheet(L.summary, true);
+    var cols = Math.max(4, p.kpis.length);
+    banner(s, p.title + ' — ' + p.code, cols);
+    for (var ci = 1; ci <= cols; ci++) s.getColumn(ci).width = 26;
+    var band = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF5F7FA' } };
+    var accent = { style: 'medium', color: { argb: 'FF0D5487' } };
+    p.kpis.forEach(function (k, i) {
+      var parts = [[4, k.label, { size: 8, bold: true, color: { argb: 'FF5B6573' } }], [5, k.value, { size: 14, bold: true, color: { argb: 'FF0D5487' } }], [6, k.hint || '', { size: 8, color: { argb: 'FF5B6573' } }]];
+      parts.forEach(function (part) {
+        var c = s.getCell(part[0], i + 1);
+        c.value = part[1];
+        c.font = part[2];
+        c.fill = band;
+        c.alignment = { vertical: 'middle', indent: 1 };
+        c.border = { left: accent, top: part[0] === 4 ? thin : undefined, bottom: part[0] === 6 ? thin : undefined, right: thin };
+      });
+    });
+    s.getRow(4).height = 18;
+    s.getRow(5).height = 26;
+    s.getRow(6).height = 16;
+    title(s, 8, L.identity);
+    p.identity.forEach(function (pair, i) {
+      var row = 9 + i;
+      s.getCell(row, 1).value = pair[0];
+      s.getCell(row, 1).font = { color: { argb: 'FF5B6573' } };
+      s.mergeCells(row, 2, row, cols);
+      s.getCell(row, 2).value = pair[1];
+      s.getCell(row, 2).font = { bold: true };
+      s.getCell(row, 2).alignment = { wrapText: true, vertical: 'top' };
+      for (var c2 = 1; c2 <= cols; c2++) s.getCell(row, c2).border = { bottom: thin };
+    });
+    var r = 10 + p.identity.length;
+    if (p.sections.length) {
+      title(s, r, L.contents || L.summary);
+      p.sections.forEach(function (sec, i) {
+        var name = String(sec.title).replace(/[\\/?*[\]:]/g, ' ').slice(0, 31);
+        var link = s.getCell(r + 1 + i, 1);
+        link.value = { text: sec.title, hyperlink: "#'" + name.replace(/'/g, "''") + "'!A1" };
+        link.font = { color: { argb: 'FF0D5487' }, underline: true };
+        s.getCell(r + 1 + i, 2).value = sec.rows.length;
+        s.getCell(r + 1 + i, 2).alignment = { horizontal: 'left' };
+        s.getCell(r + 1 + i, 2).font = { color: { argb: 'FF5B6573' } };
+      });
+    }
 
     p.sections.forEach(function (sec) {
       var formats = sec.formats || [];

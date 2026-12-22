@@ -126,6 +126,16 @@ final class StockHttpTest extends DatabaseTestCase
         $page = $this->http($likasi, 'GET', "/stock/transfers/$id")->body;
         self::assertStringContainsString('BT-', $page);
         self::assertStringNotContainsString('/act"', $page, 'Le demandeur ne valide pas sa demande');
+        // Fiche du bon : parcours daté, chiffres ouvrant les lignes, annulation en fenêtre, description pour l'aperçu PDF / Excel.
+        foreach (['tr-flow--log', 'data-kpis-report="#tr-lines"', 'data-sheet-export="pdf"', 'data-sheet-export="excel"', 'data-open="#transfer-cancel"'] as $needle) {
+            self::assertStringContainsString($needle, $page, $needle);
+        }
+        self::assertSame(1, preg_match('#<script type="application/json" id="transfer-sheet">(.*?)</script>#s', $page, $found));
+        $voucher = json_decode($found[1], true, 512, JSON_THROW_ON_ERROR);
+        self::assertStringStartsWith('bon-transfert-BT-', $voucher['filename']);
+        self::assertCount(3, $voucher['signatures']);
+        self::assertSame(4.0, (float) $voucher['sections'][1]['rows'][0][3], 'quantité demandée');
+        self::assertCount(count($voucher['sections'][1]['headers']), $voucher['sections'][1]['rows'][0]);
 
         // Autorisation par la Direction Logistique depuis « Mes validations ».
         $logistics = $this->session($this->logistics);

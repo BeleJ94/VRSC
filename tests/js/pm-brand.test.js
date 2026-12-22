@@ -101,6 +101,11 @@ test('Fiche générique (article) : PDF et classeur à partir de la même descri
   const ExcelJS = require('../../public/assets/vendor/exceljs.min.js');
   const wb = Exporter.buildSheetWorkbook(ExcelJS, p);
   assert.deepStrictEqual(wb.worksheets.map((w) => w.name), ['Synthèse', 'Stock par site', 'Mouvements', 'Compatibilité']);
+  const summary = wb.getWorksheet('Synthèse');
+  assert.strictEqual(summary.getCell('A5').value, '60 u', 'carte de chiffre clé');
+  assert.strictEqual(summary.getCell('B9').value, 'FLT-AIR');
+  assert.strictEqual(summary.getCell('A14').value.hyperlink, "#'Stock par site'!A1", 'sommaire cliquable');
+  assert.strictEqual(summary.getCell('B15').value, 2);
   const stock = wb.getWorksheet('Stock par site');
   assert.strictEqual(stock.getCell('B5').value, 7);
   assert.strictEqual(stock.getCell('C5').numFmt, '#,##0.00 "$"');
