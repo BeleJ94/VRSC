@@ -112,6 +112,11 @@ final class DashboardDrillTest extends DatabaseTestCase
         // Le détail pointé par la notification renvoie bien l'OT.
         self::assertSame([$id], array_map('intval', array_column($this->json('/work-orders/data?draw=1&status=active&priority=critical')['data'], 'id')));
 
+        // Sans droit de lecture sur les OT : le directeur ne reçoit que ce qu'il peut ouvrir.
+        $director = $this->createUser('director', [$this->site]);
+        $res = $this->http(Session::memory(['auth_user_id' => $director]), 'GET', '/notifications', [], self::AJAX);
+        self::assertSame(['down', 'meter_stale'], array_column(json_decode($res->body, true)['items'], 'key'));
+
         // Hors périmètre : rien.
         $other = $this->createUser('manager', [$this->createSite('METALKOL')]);
         $res = $this->http(Session::memory(['auth_user_id' => $other]), 'GET', '/notifications', [], self::AJAX);
