@@ -8,6 +8,6 @@ ALTER TABLE approval_actions
 
 ALTER TABLE purchase_requests
     MODIFY status ENUM('pending','returned','approved','executed','cancelled') NOT NULL DEFAULT 'pending',
-    ADD COLUMN return_reason VARCHAR(500) NULL AFTER cancel_reason,
-    ADD COLUMN returned_at DATETIME NULL AFTER return_reason,
-    ADD COLUMN return_count SMALLINT UNSIGNED NOT NULL DEFAULT 0 AFTER returned_at;
+    ADD COLUMN IF NOT EXISTS return_reason VARCHAR(500) NULL AFTER cancel_reason,
+    ADD COLUMN IF NOT EXISTS returned_at DATETIME NULL AFTER return_reason,
+    ADD COLUMN IF NOT EXISTS return_count SMALLINT UNSIGNED NOT NULL DEFAULT 0 AFTER returned_at;

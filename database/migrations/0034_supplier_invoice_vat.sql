@@ -1,7 +1,7 @@
 -- Factures fournisseurs en lignes avec TVA, devises, notes de crédit / débit, TVA collectée et périodes de TVA
 -- (cahier des charges complémentaire du 09/12/2026, § 1.2).
--- Le début est rejouable : sur une base où la contrainte chk_sinv_amount n'existait pas, un premier passage
--- s'était arrêté après la création des trois premières tables.
+-- Rejouable (comme 0035 à 0039) : chaque instruction ne fait rien si son objet existe déjà, pour une base
+-- dont une partie du schéma était en place sans que la migration soit enregistrée.
 
 CREATE TABLE IF NOT EXISTS currencies (
     id         INT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -50,28 +50,29 @@ INSERT IGNORE INTO vat_rates (code, name, regime, rate) VALUES
 -- amount reste le montant TTC à payer, en devise de l'application ; il est négatif pour une note de crédit.
 ALTER TABLE supplier_invoices DROP CONSTRAINT IF EXISTS chk_sinv_amount;
 ALTER TABLE supplier_invoices
-    ADD COLUMN doc_type         ENUM('invoice','credit_note','debit_note') NOT NULL DEFAULT 'invoice' AFTER id,
-    ADD COLUMN parent_id        INT UNSIGNED  NULL AFTER doc_type,
-    ADD COLUMN supplier_tax_id  VARCHAR(40)   NULL AFTER supplier_id,
-    ADD COLUMN vat_period       CHAR(7)       NOT NULL DEFAULT '' AFTER due_date,
-    ADD COLUMN currency_code    CHAR(3)       NOT NULL DEFAULT 'USD' AFTER vat_period,
-    ADD COLUMN exchange_rate    DECIMAL(18,6) NOT NULL DEFAULT 1 AFTER currency_code,
-    ADD COLUMN total_currency   DECIMAL(18,2) NOT NULL DEFAULT 0 AFTER exchange_rate,
-    ADD COLUMN net_amount       DECIMAL(16,2) NOT NULL DEFAULT 0 AFTER amount,
-    ADD COLUMN vat_amount       DECIMAL(16,2) NOT NULL DEFAULT 0 AFTER net_amount,
-    ADD COLUMN vat_deductible   DECIMAL(16,2) NOT NULL DEFAULT 0 AFTER vat_amount,
-    ADD COLUMN reason           VARCHAR(255)  NULL AFTER note,
-    ADD KEY idx_sinv_parent (parent_id),
-    ADD KEY idx_sinv_period (vat_period, status),
-    ADD CONSTRAINT fk_sinv_parent FOREIGN KEY (parent_id) REFERENCES supplier_invoices (id),
-    ADD CONSTRAINT chk_sinv_sign CHECK ((doc_type = 'credit_note' AND amount < 0) OR (doc_type <> 'credit_note' AND amount > 0));
+    ADD COLUMN IF NOT EXISTS doc_type         ENUM('invoice','credit_note','debit_note') NOT NULL DEFAULT 'invoice' AFTER id,
+    ADD COLUMN IF NOT EXISTS parent_id        INT UNSIGNED  NULL AFTER doc_type,
+    ADD COLUMN IF NOT EXISTS supplier_tax_id  VARCHAR(40)   NULL AFTER supplier_id,
+    ADD COLUMN IF NOT EXISTS vat_period       CHAR(7)       NOT NULL DEFAULT '' AFTER due_date,
+    ADD COLUMN IF NOT EXISTS currency_code    CHAR(3)       NOT NULL DEFAULT 'USD' AFTER vat_period,
+    ADD COLUMN IF NOT EXISTS exchange_rate    DECIMAL(18,6) NOT NULL DEFAULT 1 AFTER currency_code,
+    ADD COLUMN IF NOT EXISTS total_currency   DECIMAL(18,2) NOT NULL DEFAULT 0 AFTER exchange_rate,
+    ADD COLUMN IF NOT EXISTS net_amount       DECIMAL(16,2) NOT NULL DEFAULT 0 AFTER amount,
+    ADD COLUMN IF NOT EXISTS vat_amount       DECIMAL(16,2) NOT NULL DEFAULT 0 AFTER net_amount,
+    ADD COLUMN IF NOT EXISTS vat_deductible   DECIMAL(16,2) NOT NULL DEFAULT 0 AFTER vat_amount,
+    ADD COLUMN IF NOT EXISTS reason           VARCHAR(255)  NULL AFTER note,
+    ADD KEY IF NOT EXISTS idx_sinv_parent (parent_id),
+    ADD KEY IF NOT EXISTS idx_sinv_period (vat_period, status),
+    ADD CONSTRAINT fk_sinv_parent FOREIGN KEY IF NOT EXISTS (parent_id) REFERENCES supplier_invoices (id),
+    ADD CONSTRAINT IF NOT EXISTS chk_sinv_sign CHECK ((doc_type = 'credit_note' AND amount < 0) OR (doc_type <> 'credit_note' AND amount > 0));
 
 -- Factures antérieures : ventilation inconnue. Le montant est repris tel quel, sans TVA, et signalé en anomalie.
 UPDATE supplier_invoices i JOIN suppliers s ON s.id = i.supplier_id
-   SET i.net_amount = i.amount, i.total_currency = i.amount, i.supplier_tax_id = s.tax_id, i.vat_period = DATE_FORMAT(i.invoice_date, '%Y-%m');
+   SET i.net_amount = i.amount, i.total_currency = i.amount, i.supplier_tax_id = s.tax_id, i.vat_period = DATE_FORMAT(i.invoice_date, '%Y-%m')
+ WHERE i.vat_period = '';
 
 -- Montants *_currency : devise de la facture. net_amount et vat_amount : devise de l'application.
-CREATE TABLE supplier_invoice_lines (
+CREATE TABLE IF NOT EXISTS supplier_invoice_lines (
     id            INT UNSIGNED  NOT NULL AUTO_INCREMENT,
     invoice_id    INT UNSIGNED  NOT NULL,
     position      SMALLINT UNSIGNED NOT NULL,
@@ -93,7 +94,7 @@ CREATE TABLE supplier_invoice_lines (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- TVA collectée, reportée depuis l'outil de facturation : le logiciel n'émet pas de facture client.
-CREATE TABLE vat_collected (
+CREATE TABLE IF NOT EXISTS vat_collected (
     id            INT UNSIGNED  NOT NULL AUTO_INCREMENT,
     period        CHAR(7)       NOT NULL,
     site_id       INT UNSIGNED  NOT NULL,
@@ -112,7 +113,7 @@ CREATE TABLE vat_collected (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Période arrêtée : chiffres figés, plus aucune pièce n'y entre ni n'en sort.
-CREATE TABLE vat_closings (
+CREATE TABLE IF NOT EXISTS vat_closings (
     period             CHAR(7)       NOT NULL,
     collected          DECIMAL(16,2) NOT NULL,
     deductible         DECIMAL(16,2) NOT NULL,

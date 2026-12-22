@@ -3,4 +3,4 @@
 ALTER TABLE users
     MODIFY role ENUM('admin','manager','technician','viewer','encoder',
                      'requester','supervisor','logistics','storekeeper','buyer','cashier','finance','director','operations','sysadmin') NOT NULL DEFAULT 'viewer',
-    ADD COLUMN can_export TINYINT(1) NOT NULL DEFAULT 1 AFTER all_sites;
+    ADD COLUMN IF NOT EXISTS can_export TINYINT(1) NOT NULL DEFAULT 1 AFTER all_sites;
