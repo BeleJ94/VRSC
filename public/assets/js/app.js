@@ -1051,6 +1051,81 @@
     openReport($.extend({ id: id }, readJson(id)), this);
   });
 
+  /** Chiffre nul ou vide (« 0 », « 0,00 $ », « — ») : rien à détailler, le clic n'ouvre pas de fenêtre. */
+  function emptyTile(el) {
+    if (!$(el).is('.kpi, .edb-stat')) return false;
+    return /^(—|–|0+([.,]0+)?)?(\s*[$€%])?$/.test($.trim($(el).find('.kpi__value, strong').first().contents().first().text()));
+  }
+
+  // Chiffre dont le détail est un tableau déjà dans la page : [data-report-table="#id"], lignes retenues par
+  // [data-report-rows="cle=valeur|valeur"] (attribut data-cle des lignes). Les colonnes sans titre (actions) sont ignorées.
+  function domReport(el, selector) {
+    var table = document.querySelector(selector || el.getAttribute('data-report-table'));
+    if (!table) return null;
+    var $rows = $.fn.dataTable.isDataTable(table) ? $(table).DataTable().rows().nodes().to$() : $(table).children('tbody').children('tr');
+    var rule = (el.getAttribute('data-report-rows') || '').split('=');
+    if (rule[0]) {
+      var wanted = (rule[1] || '').split('|');
+      $rows = $rows.filter(function () { return wanted.indexOf(this.getAttribute('data-' + rule[0]) || '') >= 0; });
+    }
+    var keep = [];
+    var headers = [];
+    $(table).children('thead').find('th').each(function (i) {
+      var text = $.trim($(this).text());
+      if (text) { keep.push(i); headers.push(text); }
+    });
+    var rows = [];
+    var links = [];
+    $rows.each(function () {
+      var cells = $(this).children('td');
+      if (cells.length < keep[keep.length - 1] + 1) return;
+      rows.push(keep.map(function (i) {
+        cells.eq(i).find('input').each(function () { this.setAttribute('value', this.value); });
+        var cell = cells.eq(i).clone();
+        cell.find('input').each(function () { $(this).replaceWith(document.createTextNode(this.getAttribute('value') || '')); });
+        cell.find('br').replaceWith(' · ');
+        cell.find('.sr-only, template, script, form').remove();
+        return $.trim(cell.text().replace(/\s+/g, ' ')).replace(/^· | ·$/g, '');
+      }));
+      var a = $(this).find('a[href]').get(0);
+      links.push(this.getAttribute('data-href') || (a ? a.getAttribute('href') : null));
+    });
+    return { id: 'dom-' + (table.id || 'table'), title: el.getAttribute('data-report-title') || $.trim($(el).find('.kpi__label, span').first().text()),
+      subtitle: '', icon: el.getAttribute('data-report-icon') || 'list', headers: headers, types: headers.map(function () { return 'text'; }),
+      rows: rows, links: links, page: el.tagName === 'A' ? el.getAttribute('href') : null };
+  }
+  $(document).on('click keydown', '[data-report-table]', function (e) {
+    if (e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ') return;
+    var rep = domReport(this);
+    if (!rep || !rep.rows.length) return;
+    e.preventDefault();
+    openReport(rep, this);
+  });
+
+  // Bande de chiffres d'une fiche [data-kpis-report="#id"] : chaque chiffre sans action propre ouvre les lignes de la fiche.
+  var KPI_OWN = '[data-report-table], [data-table-detail], [data-drill], [data-report], [data-peek], [data-set-filter], [href]';
+  $('[data-kpis-report]').children('.kpi, .edb-stat').not(KPI_OWN).attr({ role: 'button', tabindex: '0' }).addClass('is-openable');
+  $(document).on('click keydown', '[data-kpis-report] > .is-openable', function (e) {
+    if (e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ') return;
+    if ($(e.target).closest('a, button, input').length) return;
+    var rep = domReport(this, this.parentNode.getAttribute('data-kpis-report'));
+    if (!rep || !rep.rows.length) return;
+    e.preventDefault();
+    openReport(rep, this);
+  });
+
+  // Chiffre qui résume le tableau de la page [data-table-detail] : ce tableau, avec ses filtres en cours, en fenêtre.
+  $(document).on('click keydown', '[data-table-detail]', function (e) {
+    if (e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ') return;
+    var table = document.querySelector('.card table[data-table]');
+    var name = table && table.getAttribute('data-table');
+    if (!name || !definitions[name] || emptyTile(this)) return;
+    e.preventDefault();
+    var params = $.extend({}, filtersFor(name));
+    openDetail({ table: name, source: table.getAttribute('data-source'), title: $.trim($(this).find('.kpi__label, span').first().text()), params: params,
+      page: null, row: table.getAttribute('data-row-link') || null, chips: [] }, this);
+  });
+
   // Ligne d'un tableau de la page [data-report-row="id"][data-index] : fiche courte de cette ligne.
   $(document).on('click keydown', '[data-report-row]', function (e) {
     if (e.type === 'keydown' && e.key !== 'Enter') return;
@@ -1125,6 +1200,7 @@
     e.preventDefault();
     e.stopPropagation();
     var spec;
+    if ($(this).is('div.kpi') && emptyTile(this)) return;
     try { spec = JSON.parse(this.dataset.drill); } catch (err) { return; }
     // data-drill-live : le détail suit les filtres en cours du tableau nommé (magasin choisi sans rechargement…).
     if (this.dataset.drillLive) spec.params = $.extend({}, spec.params, filtersFor(this.dataset.drillLive));
@@ -1773,7 +1849,7 @@
     var table = document.querySelector('.card table[data-table]');
     var name = table && table.getAttribute('data-table');
     if (name && definitions[name]) {
-      if (/^(0|—)?$/.test($.trim($(this).find('.kpi__value, strong').first().contents().first().text()))) return;
+      if (emptyTile(this)) return;
       var params = $.extend({}, filtersFor(name));
       params[this.dataset.setFilter] = this.dataset.value;
       openDetail({ table: name, source: table.getAttribute('data-source'), title: $.trim($(this).find('.kpi__label, span').first().text()), params: params,

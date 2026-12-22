@@ -29,13 +29,13 @@ $variation = (float) ($totals['total'] ?? 0) - (float) ($totals['prev_total'] ??
 <?php endforeach; ?>
 
 <div class="kpis kpis--compact">
-    <div class="kpi kpi--hero">
+    <div class="kpi kpi--hero" data-table-detail role="button" tabindex="0">
         <div class="kpi__label"><?= e(t('costs.total')) ?></div>
         <div class="kpi__value"><?= e(format_money($totals['total'] ?? 0)) ?></div>
         <div class="kpi__hint"><?= e(t('costs.vs_previous', ['amount' => ($variation >= 0 ? '+' : '') . format_money($variation)])) ?></div>
     </div>
-    <div class="kpi"><div class="kpi__label"><?= e(t('costs.ytd')) ?></div><div class="kpi__value"><?= e(format_money($totals['ytd_total'] ?? 0)) ?></div></div>
-    <div class="kpi"><div class="kpi__label"><?= e(t('cost_kind.fuel')) ?></div><div class="kpi__value"><?= e(format_money($totals['fuel'] ?? 0)) ?></div><div class="kpi__hint"><?= e(format_number($totals['litres'] ?? 0)) ?> L</div></div>
+    <div class="kpi" data-table-detail role="button" tabindex="0"><div class="kpi__label"><?= e(t('costs.ytd')) ?></div><div class="kpi__value"><?= e(format_money($totals['ytd_total'] ?? 0)) ?></div></div>
+    <div class="kpi" data-table-detail role="button" tabindex="0"><div class="kpi__label"><?= e(t('cost_kind.fuel')) ?></div><div class="kpi__value"><?= e(format_money($totals['fuel'] ?? 0)) ?></div><div class="kpi__hint"><?= e(format_number($totals['litres'] ?? 0)) ?> L</div></div>
     <button type="button" class="kpi kpi--button<?= (int) ($totals['incomplete_count'] ?? 0) > 0 ? ' kpi--warn' : '' ?>" data-set-filter="flag" data-value="missing">
         <div class="kpi__label"><?= e(t('costs.incomplete')) ?></div>
         <div class="kpi__value"><?= e((int) ($totals['incomplete_count'] ?? 0)) ?><small>/ <?= e((int) ($totals['equipment_count'] ?? 0)) ?></small></div>

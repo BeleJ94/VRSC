@@ -37,7 +37,7 @@ foreach ($rows as $row) {
 <?php endif; ?>
 
 <div class="kpis kpis--compact">
-    <div class="kpi<?= $ended && $closedCount < $total ? ' kpi--warn' : '' ?>">
+    <div class="kpi<?= $ended && $closedCount < $total ? ' kpi--warn' : '' ?>" data-report-table="#closing-list" data-report-icon="lock" role="button" tabindex="0">
         <div class="kpi__label"><?= e(t('closings.progress')) ?></div>
         <div class="kpi__value"><?= e($closedCount) ?> / <?= e($total) ?></div>
         <div class="kpi__hint"><?= e(t('closings.progress_hint')) ?></div>
@@ -49,7 +49,7 @@ foreach ($rows as $row) {
         <div class="empty-state"><i data-lucide="building-2"></i><p><?= e(t('closings.no_site')) ?></p></div>
     <?php else: ?>
     <div class="table-wrap">
-        <table class="table">
+        <table class="table" id="closing-list">
             <thead>
                 <tr>
                     <th><?= e(t('fields.site_id')) ?></th>

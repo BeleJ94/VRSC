@@ -37,7 +37,7 @@ $base = '/finance/invoices/' . $i['id'];
 <?php if ($cancelled): ?><div class="alert alert--warning"><i data-lucide="ban"></i><span><?= e($i['cancel_reason']) ?></span></div><?php endif; ?>
 <?php if ($lines === []): ?><div class="alert alert--warning"><i data-lucide="alert-triangle"></i><span><?= e(t('vat.no_breakdown')) ?></span></div><?php endif; ?>
 
-<div class="kpis kpis--compact">
+<div class="kpis kpis--compact" data-kpis-report="#inv-doc-lines">
     <div class="kpi"><div class="kpi__label"><?= e(t('vat.net')) ?></div><div class="kpi__value"><?= e(format_money($i['net_amount'])) ?></div></div>
     <div class="kpi"><div class="kpi__label"><?= e(t('vat.vat')) ?></div><div class="kpi__value"><?= e(format_money($i['vat_amount'])) ?></div>
         <div class="kpi__hint"><?= e(t('vat.of_which_deductible', ['amount' => format_money($i['vat_deductible'])])) ?></div></div>
@@ -59,7 +59,7 @@ $base = '/finance/invoices/' . $i['id'];
                 <p class="empty"><?= e(t('common.none')) ?></p>
             <?php else: ?>
                 <div class="table-wrap">
-                    <table class="table table--compact">
+                    <table class="table table--compact" id="inv-doc-lines">
                         <thead><tr>
                             <th><?= e(t('vat.line_label')) ?></th><th class="num"><?= e(t('fields.quantity')) ?></th><th class="num"><?= e(t('vat.unit_price')) ?></th>
                             <th><?= e(t('vat.rate')) ?></th><th class="num"><?= e(t('vat.net')) ?></th><th class="num"><?= e(t('vat.vat')) ?></th>

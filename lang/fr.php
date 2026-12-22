@@ -3082,4 +3082,6 @@ Graisser les articulations',
     'js.stock.transit_n' => 'en transit',
     'js.stock.out' => 'Rupture',
     'stock.search_placeholder' => 'Référence ou désignation',
+    'js.meters.col_last' => 'Dernier relevé',
+    'js.meters.col_next' => 'Prochaine échéance',
 ];

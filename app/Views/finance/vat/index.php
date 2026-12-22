@@ -54,17 +54,17 @@ $f = static fn (string $name, string $type, array $extra = []) => $view->partial
 <?php endif; ?>
 
 <div class="kpis kpis--compact">
-    <div class="kpi"><div class="kpi__label"><?= e(t('vat.collected')) ?></div><div class="kpi__value"><?= e(format_money($p['collected'])) ?></div></div>
-    <div class="kpi"><div class="kpi__label"><?= e(t('vat.total_deductible')) ?></div><div class="kpi__value"><?= e(format_money($p['deductible'])) ?></div></div>
-    <div class="kpi"><div class="kpi__label"><?= e(t('vat.total_non_deductible')) ?></div><div class="kpi__value"><?= e(format_money($p['non_deductible'])) ?></div></div>
-    <div class="kpi kpi--hero"><div class="kpi__label"><?= e(t($credit ? 'vat.credit' : 'vat.due')) ?></div><div class="kpi__value"><?= e(format_money(abs($p['balance']))) ?></div></div>
+    <div class="kpi" data-report-table="#vat-collected" data-report-icon="receipt" role="button" tabindex="0"><div class="kpi__label"><?= e(t('vat.collected')) ?></div><div class="kpi__value"><?= e(format_money($p['collected'])) ?></div></div>
+    <div class="kpi" data-report-table="#vat-statement" data-report-icon="percent" role="button" tabindex="0"><div class="kpi__label"><?= e(t('vat.total_deductible')) ?></div><div class="kpi__value"><?= e(format_money($p['deductible'])) ?></div></div>
+    <div class="kpi" data-report-table="#vat-statement" data-report-icon="percent" role="button" tabindex="0"><div class="kpi__label"><?= e(t('vat.total_non_deductible')) ?></div><div class="kpi__value"><?= e(format_money($p['non_deductible'])) ?></div></div>
+    <div class="kpi kpi--hero" data-report-table="#vat-statement" data-report-icon="percent" role="button" tabindex="0"><div class="kpi__label"><?= e(t($credit ? 'vat.credit' : 'vat.due')) ?></div><div class="kpi__value"><?= e(format_money(abs($p['balance']))) ?></div></div>
 </div>
 
 <div class="grid grid--main-side">
     <div>
         <section class="card">
             <div class="card__title"><h2><?= e(t('vat.statement')) ?></h2></div>
-            <div class="table-wrap"><table class="table">
+            <div class="table-wrap"><table class="table" id="vat-statement">
                 <thead><tr><th><?= e(t('vat.heading')) ?></th><th class="num"><?= e(t('vat.base')) ?></th><th class="num"><?= e(t('vat.vat')) ?></th></tr></thead>
                 <tbody>
                     <?php foreach ($statement as $n => [$label, $base, $vat]): ?>
@@ -82,7 +82,7 @@ $f = static fn (string $name, string $type, array $extra = []) => $view->partial
             <p class="hint small"><?= e(t('vat.collected_hint')) ?></p>
             <?php if (field_error('cancel_reason')): ?><p class="error"><?= e(field_error('cancel_reason')) ?></p><?php endif; ?>
             <?php if ($collected === []): ?><p class="empty"><?= e(t('common.none')) ?></p><?php else: ?>
-            <div class="table-wrap"><table class="table table--compact">
+            <div class="table-wrap"><table class="table table--compact" id="vat-collected">
                 <thead><tr><th><?= e(t('fields.reference')) ?></th><th><?= e(t('fields.site_id')) ?></th><th class="num"><?= e(t('vat.base')) ?></th><th class="num"><?= e(t('vat.vat')) ?></th><th></th></tr></thead>
                 <tbody>
                     <?php foreach ($collected as $c): ?>

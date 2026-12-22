@@ -43,9 +43,9 @@
 <?php if ($register !== null && $journal !== null): ?>
 <div class="kpis kpis--compact">
     <div class="kpi"><div class="kpi__label"><?= e(t('finance.opening')) ?></div><div class="kpi__value"><?= e(format_money($journal['opening'])) ?></div></div>
-    <div class="kpi"><div class="kpi__label"><?= e(t('finance.cash_in')) ?></div><div class="kpi__value"><?= e(format_money($journal['total_in'])) ?></div></div>
-    <div class="kpi"><div class="kpi__label"><?= e(t('finance.cash_out')) ?></div><div class="kpi__value"><?= e(format_money($journal['total_out'])) ?></div></div>
-    <div class="kpi kpi--hero"><div class="kpi__label"><?= e(t('finance.closing')) ?></div><div class="kpi__value"><?= e(format_money($journal['closing'])) ?></div>
+    <div class="kpi" data-report-table="#cash-journal" data-report-rows="dir=in" data-report-icon="arrow-down-left" role="button" tabindex="0"><div class="kpi__label"><?= e(t('finance.cash_in')) ?></div><div class="kpi__value"><?= e(format_money($journal['total_in'])) ?></div></div>
+    <div class="kpi" data-report-table="#cash-journal" data-report-rows="dir=out" data-report-icon="arrow-up-right" role="button" tabindex="0"><div class="kpi__label"><?= e(t('finance.cash_out')) ?></div><div class="kpi__value"><?= e(format_money($journal['total_out'])) ?></div></div>
+    <div class="kpi kpi--hero" data-report-table="#cash-journal" data-report-icon="wallet" role="button" tabindex="0"><div class="kpi__label"><?= e(t('finance.closing')) ?></div><div class="kpi__value"><?= e(format_money($journal['closing'])) ?></div>
         <div class="kpi__hint"><?= $journal['closed'] !== null ? e(t('finance.day_closed', ['name' => $journal['closed']['closed_by_name']])) : e(t('finance.day_open')) ?></div></div>
 </div>
 
@@ -55,11 +55,11 @@
         <p class="empty"><?= e(t('finance.no_entries')) ?></p>
     <?php else: ?>
         <div class="table-wrap">
-            <table class="table table--compact">
+            <table class="table table--compact" id="cash-journal">
                 <thead><tr><th><?= e(t('fields.reference')) ?></th><th><?= e(t('fields.label')) ?></th><th class="num"><?= e(t('finance.cash_in')) ?></th><th class="num"><?= e(t('finance.cash_out')) ?></th><th class="num"><?= e(t('finance.balance')) ?></th><th><?= e(t('approvals.actor')) ?></th></tr></thead>
                 <tbody>
                     <?php foreach ($journal['entries'] as $entry): ?>
-                        <tr>
+                        <tr data-dir="<?= e($entry['direction']) ?>"<?= $entry['payment_request_id'] ? ' data-href="' . e(url('/finance/payments/' . $entry['payment_request_id'])) . '"' : '' ?>>
                             <td class="mono"><?= e($entry['reference']) ?></td>
                             <td><?= e($entry['label']) ?><?php if ($entry['payment_request_id']): ?> <a class="icon-btn" href="<?= e(url('/finance/payments/' . $entry['payment_request_id'])) ?>" title="<?= e($entry['payment_reference']) ?>" aria-label="<?= e($entry['payment_reference']) ?>"><i data-lucide="external-link"></i></a><?php endif; ?></td>
                             <td class="num"><?= $entry['direction'] === 'in' ? e(format_money($entry['amount'])) : '' ?></td>

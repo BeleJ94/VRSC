@@ -5,7 +5,26 @@
  */
 $badge = ['requested' => 'waiting_part', 'authorized' => 'maintenance', 'departed' => 'high', 'received' => 'available', 'rejected' => 'breakdown', 'cancelled' => 'neutral'];
 $conclusionBadge = ['fit' => 'available', 'conditional' => 'waiting_part', 'unfit' => 'breakdown'];
+// Détail d'un chiffre : les transferts concernés, ouverts en fenêtre ($all = tous les transferts du périmètre).
+$fleetReport = static function (string $id, string $title, callable $keep, string $page) use ($all): array {
+    $rows = array_values(array_filter($all, $keep));
+
+    return ['id' => $id, 'title' => $title, 'subtitle' => '', 'icon' => 'route',
+        'headers' => [t('fleet.otv'), t('fields.equipment_id'), t('fleet.route'), t('fleet.planned'), t('fields.carrier_id'), t('fields.status')],
+        'types' => ['text', 'text', 'text', 'text', 'text', 'text'],
+        'rows' => array_map(static fn (array $r): array => [$r['reference'], $r['equipment_code'] . ' – ' . $r['equipment_name'], $r['from_site'] . ' → ' . $r['to_site'],
+            $r['planned_departure'] ? format_date($r['planned_departure'], true) : '', $r['carrier'] ?? t('fleet_mode.' . $r['transport_mode']), t('fleet_status.' . $r['status'])], $rows),
+        'links' => array_map(static fn (array $r): string => url('/fleet-transfers/' . $r['id']), $rows), 'page' => $page];
+};
+$fleetReports = [];
+foreach (array_keys($counts) as $key) {
+    $fleetReports[$key] = $fleetReport('fleet-rep-' . $key, t('fleet_stage.' . $key), static fn (array $r): bool => $r['stage'] === $key, url('/fleet-transfers', ['stage' => $key]));
+}
+$fleetReports['late'] = $fleetReport('fleet-rep-late', t('fleet.late'), static fn (array $r): bool => (int) $r['is_late'] === 1, url('/fleet-transfers', ['late' => 1]));
 ?>
+<?php foreach ($fleetReports as $rep): ?>
+    <?php if ($rep['rows'] !== []): ?><script type="application/json" id="<?= e($rep['id']) ?>"><?= json_encode($rep, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?></script><?php endif; ?>
+<?php endforeach; ?>
 <div class="page-header">
     <div class="page-title">
         <span class="page-title__icon"><i data-lucide="route"></i></span>
@@ -23,12 +42,12 @@ $conclusionBadge = ['fit' => 'available', 'conditional' => 'waiting_part', 'unfi
 
 <div class="kpis kpis--compact">
     <?php foreach ($counts as $key => $count): ?>
-        <a class="kpi<?= $count > 0 ? ' kpi--warn' : '' ?>" href="<?= e(url('/fleet-transfers', ['stage' => $key])) ?>">
+        <a class="kpi<?= $count > 0 ? ' kpi--warn' : '' ?>" href="<?= e(url('/fleet-transfers', ['stage' => $key])) ?>"<?= $count > 0 ? ' data-report="fleet-rep-' . e($key) . '"' : '' ?>>
             <div class="kpi__label"><?= e(t('fleet_stage.' . $key)) ?></div>
             <div class="kpi__value"><?= e($count) ?></div>
         </a>
     <?php endforeach; ?>
-    <a class="kpi<?= $late > 0 ? ' kpi--alert' : '' ?>" href="<?= e(url('/fleet-transfers', ['late' => 1])) ?>">
+    <a class="kpi<?= $late > 0 ? ' kpi--alert' : '' ?>" href="<?= e(url('/fleet-transfers', ['late' => 1])) ?>"<?= $late > 0 ? ' data-report="fleet-rep-late"' : '' ?>>
         <div class="kpi__label"><?= e(t('fleet.late')) ?></div>
         <div class="kpi__value"><?= e($late) ?></div>
         <div class="kpi__hint"><?= e(t('fleet.discrepancies', ['count' => $discrepancies])) ?></div>

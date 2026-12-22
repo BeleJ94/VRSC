@@ -120,7 +120,11 @@ final class FleetTransferHttpTest extends DatabaseTestCase
         $list = $this->http($admin, 'GET', '/fleet-transfers')->body;
         self::assertStringContainsString('OTV-', $list);
         self::assertStringContainsString('En retard', $list);
-        self::assertStringNotContainsString('OTV-', $this->http($admin, 'GET', '/fleet-transfers?stage=reception')->body);
+        // Liste filtrée : la ligne n'y est plus ; le détail des chiffres (fenêtre) garde tous les transferts du périmètre.
+        self::assertStringContainsString('data-report="fleet-rep-opinion"', $list);
+        $filtered = $this->http($admin, 'GET', '/fleet-transfers?stage=reception')->body;
+        self::assertStringNotContainsString('<strong>OTV-', $filtered);
+        self::assertStringContainsString('id="fleet-rep-opinion"', $filtered);
         self::assertStringContainsString('/fleet-transfers/create?equipment_id=' . $this->truck, $this->http($admin, 'GET', "/equipment/{$this->truck}")->body);
 
         // La fiche engin ne permet plus de changer le site.

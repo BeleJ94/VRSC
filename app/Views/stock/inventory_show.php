@@ -31,10 +31,10 @@ foreach ($lines as $line) {
     </div>
 </div>
 
-<div class="kpis kpis--compact">
+<div class="kpis kpis--compact" data-kpis-report="#inv-lines">
     <div class="kpi"><div class="kpi__label"><?= e(t('stock.lines')) ?></div><div class="kpi__value"><?= e(count($lines)) ?></div></div>
-    <div class="kpi<?= $gapCount > 0 ? ' kpi--warn' : '' ?>"><div class="kpi__label"><?= e(t('stock.gaps')) ?></div><div class="kpi__value"><?= e($gapCount) ?></div></div>
-    <div class="kpi"><div class="kpi__label"><?= e(t('stock.gap_value')) ?></div><div class="kpi__value"><?= e(format_money($gapValue)) ?></div></div>
+    <div class="kpi<?= $gapCount > 0 ? ' kpi--warn' : '' ?>" data-report-table="#inv-lines" data-report-rows="gap=1" role="button" tabindex="0"><div class="kpi__label"><?= e(t('stock.gaps')) ?></div><div class="kpi__value"><?= e($gapCount) ?></div></div>
+    <div class="kpi" data-report-table="#inv-lines" data-report-rows="gap=1" role="button" tabindex="0"><div class="kpi__label"><?= e(t('stock.gap_value')) ?></div><div class="kpi__value"><?= e(format_money($gapValue)) ?></div></div>
 </div>
 
 <?php if ($inventory['status'] === 'submitted'): ?>
@@ -50,7 +50,7 @@ foreach ($lines as $line) {
     <?php else: ?>
         <?php if (field_error('justification') || field_error('quantity')): ?><p class="error"><?= e(field_error('justification') ?? field_error('quantity')) ?></p><?php endif; ?>
         <div class="table-wrap">
-            <table class="table table--compact">
+            <table class="table table--compact" id="inv-lines">
                 <thead>
                     <tr>
                         <th><?= e(t('stock.article')) ?></th>
@@ -64,7 +64,7 @@ foreach ($lines as $line) {
                 <tbody>
                     <?php foreach ($lines as $line): ?>
                         <?php $hasGap = $line['gap'] !== null && abs((float) $line['gap']) > 0.0001; ?>
-                        <tr>
+                        <tr data-gap="<?= $hasGap ? '1' : '0' ?>">
                             <td><strong><?= e($line['reference']) ?></strong><br><span class="muted"><?= e($line['name']) ?></span></td>
                             <td><?= e($line['location'] ?? '') ?></td>
                             <td class="num"><?= e(format_qty($line['qty_theoretical'])) ?> <?= e($line['unit']) ?></td>

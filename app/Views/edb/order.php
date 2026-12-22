@@ -67,7 +67,7 @@ $details = array_filter([
     </ol>
 <?php endif; ?>
 
-<div class="edb-stats">
+<div class="edb-stats" data-kpis-report=".edb-lines">
     <div class="edb-stat"><span><?= e(t('fields.amount')) ?></span><strong><?= e(format_money($order['total_amount'])) ?></strong></div>
     <div class="edb-stat<?= $receivedValue > 0 ? '' : ' edb-stat--off' ?>"><span><?= e(t('stock.qty_received')) ?></span><strong><?= $receivedValue > 0 ? e(format_money($receivedValue)) : '—' ?></strong></div>
     <div class="edb-stat<?= $dueValue > 0 ? '' : ' edb-stat--off' ?>"><span><?= e(t('purchases.to_receive')) ?></span><strong><?= $dueValue > 0 ? e(format_money($dueValue)) : '—' ?></strong></div>

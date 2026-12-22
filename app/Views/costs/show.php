@@ -42,7 +42,7 @@ $maxHistory = max(0.01, ...array_map(static fn (array $h): float => (float) $h['
     <?php if (field_error($errorField)): ?><p class="error"><?= e(field_error($errorField)) ?></p><?php endif; ?>
 <?php endforeach; ?>
 
-<div class="kpis kpis--compact">
+<div class="kpis kpis--compact" data-kpis-report="#cost-lines">
     <div class="kpi kpi--hero">
         <div class="kpi__label"><?= e(t('costs.total')) ?></div>
         <div class="kpi__value"><?= e(format_money($row['total'])) ?></div>
@@ -91,7 +91,7 @@ $maxHistory = max(0.01, ...array_map(static fn (array $h): float => (float) $h['
             <p class="empty"><?= e(t('costs.no_line')) ?></p>
         <?php else: ?>
             <div class="table-wrap">
-                <table class="table table--compact">
+                <table class="table table--compact" id="cost-lines">
                     <thead><tr><th><?= e(t('fields.date')) ?></th><th><?= e(t('costs.kind')) ?></th><th><?= e(t('fields.label')) ?></th><th class="num"><?= e(t('fields.quantity')) ?></th><th class="num"><?= e(t('fields.amount')) ?></th><th><?= e(t('costs.source')) ?></th></tr></thead>
                     <tbody>
                         <?php foreach ($lines as $line): ?>

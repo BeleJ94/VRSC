@@ -32,7 +32,7 @@ $typeIcons = ['part' => 'cog', 'tyre' => 'circle-dot', 'lubricant' => 'droplet',
         <div class="kpi__value"><?= e((int) $summary['watch_count']) ?></div>
         <div class="kpi__hint"><?= e(t('procurement.watch_hint')) ?></div>
     </button>
-    <div class="kpi kpi--hero">
+    <div class="kpi kpi--hero" data-table-detail role="button" tabindex="0">
         <div class="kpi__label"><?= e(t('procurement.order_value')) ?></div>
         <div class="kpi__value"><?= e(format_money($summary['order_value'])) ?></div>
         <div class="kpi__hint"><?= e(t('procurement.order_hint')) ?></div>

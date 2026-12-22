@@ -35,12 +35,12 @@ $tabs = [
         <div class="kpi__value"><?= e($c['without_model']) ?><small>/ <?= e($c['equipment']) ?></small></div>
         <div class="kpi__hint"><?= e(t('catalog.kpi_without_model_hint')) ?></div>
     </a>
-    <button type="button" class="kpi kpi--button<?= $c['models_incomplete'] > 0 ? ' kpi--warn' : '' ?>" data-catalog-goto="models" data-catalog-filter="incomplete">
+    <button type="button" class="kpi kpi--button<?= $c['models_incomplete'] > 0 ? ' kpi--warn' : '' ?>" data-report-table="[data-models-table]" data-report-rows="incomplete=1" data-report-icon="fuel">
         <div class="kpi__label"><?= e(t('catalog.kpi_fuel_missing')) ?></div>
         <div class="kpi__value"><?= e($c['models_incomplete']) ?><small>/ <?= e($c['models_used']) ?></small></div>
         <div class="kpi__hint"><?= e(t('catalog.kpi_fuel_missing_hint')) ?></div>
     </button>
-    <div class="kpi">
+    <div class="kpi" data-report-table="[data-models-table]" data-report-icon="fuel" role="button" tabindex="0">
         <div class="kpi__label"><?= e(t('catalog.kpi_fuel_ready')) ?></div>
         <div class="kpi__value"><?= e((int) round(($c['models_used'] - $c['models_incomplete']) / $modelsUsed * 100)) ?><small> %</small></div>
         <div class="meter meter--good"><span style="width: <?= e((int) round(($c['models_used'] - $c['models_incomplete']) / $modelsUsed * 100)) ?>%"></span></div>

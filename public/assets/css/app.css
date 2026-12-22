@@ -2363,6 +2363,13 @@ table[data-table="stock_statement"] td { vertical-align: middle; }
 .stk-mv > b { font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text); }
 .stk-mv--in > b { color: var(--st-available); }
 .stk-mv--out > b { color: var(--st-breakdown); }
+/* Chiffres qui ouvrent leur détail en fenêtre. */
+.is-openable { cursor: pointer; }
+.is-openable:hover { background: var(--surface-alt); }
+.is-openable:focus-visible { outline: none; box-shadow: var(--focus); }
+.kpi[data-report-table], .kpi[data-table-detail], .kpi[data-report], .kpi[data-drill], .edb-stat[data-report-table], .edb-stat[data-report] { cursor: pointer; }
+div.kpi[data-report-table]:hover, div.kpi[data-table-detail]:hover, div.kpi[data-report]:hover, div.kpi[data-drill]:hover, .edb-stats > .edb-stat[data-report-table]:hover { background: var(--surface-alt); }
+div.kpi[role="button"]:focus-visible, .edb-stat[role="button"]:focus-visible { outline: none; box-shadow: var(--focus); }
 /* Référentiels : outils à droite du titre, lignes ouvrant leur fiche. */
 .ref-head .ref-tools { margin-left: auto; flex-wrap: wrap; }
 .ref-head .ref-tools form { margin: 0; }

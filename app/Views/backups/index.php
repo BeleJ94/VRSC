@@ -39,12 +39,12 @@ $lastVerified = $health['last_verified'];
 <?php endif; ?>
 
 <div class="kpis kpis--compact">
-    <div class="kpi<?= $health['stale'] ? ' kpi--alert' : '' ?>">
+    <div class="kpi<?= $health['stale'] ? ' kpi--alert' : '' ?>" data-report-table="#backup-list" data-report-icon="database-backup" role="button" tabindex="0">
         <div class="kpi__label"><?= e(t('backups.last_ok')) ?></div>
         <div class="kpi__value" style="font-size:1.1rem"><?= $lastOk !== null ? e(format_date($lastOk['created_at'], true)) : '—' ?></div>
         <div class="kpi__hint"><?= $lastOk !== null ? e($size((int) $lastOk['size_bytes'])) : e(t('backups.none_yet')) ?></div>
     </div>
-    <div class="kpi<?= $lastVerified === null ? ' kpi--alert' : '' ?>">
+    <div class="kpi<?= $lastVerified === null ? ' kpi--alert' : '' ?>" data-report-table="#backup-list" data-report-icon="shield-check" role="button" tabindex="0">
         <div class="kpi__label"><?= e(t('backups.last_verified')) ?></div>
         <div class="kpi__value" style="font-size:1.1rem"><?= $lastVerified !== null ? e(format_date($lastVerified['verified_at'], true)) : '—' ?></div>
         <div class="kpi__hint"><?= e($lastVerified !== null ? t('backups.verified_hint') : t('backups.never_verified')) ?></div>
@@ -61,7 +61,7 @@ $lastVerified = $health['last_verified'];
         <div class="empty-state"><i data-lucide="database-backup"></i><p><?= e(t('backups.none_yet')) ?></p></div>
     <?php else: ?>
         <div class="table-wrap">
-            <table class="table">
+            <table class="table" id="backup-list">
                 <thead>
                     <tr>
                         <th><?= e(t('fields.date')) ?></th>

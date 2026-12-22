@@ -26,7 +26,7 @@ $groupLabels = ['site' => 'finance.group_site', 'project' => 'finance.group_proj
 
 <div class="kpis kpis--compact">
     <?php foreach (['requested', 'approved', 'engaged', 'paid', 'remaining', 'advances'] as $key): ?>
-        <div class="kpi<?= $key === 'paid' ? ' kpi--hero' : '' ?>"><div class="kpi__label"><?= e(t($columnLabels[$key])) ?></div><div class="kpi__value"><?= e(format_money($totals[$key] ?? 0)) ?></div></div>
+        <div class="kpi<?= $key === 'paid' ? ' kpi--hero' : '' ?>" data-table-detail role="button" tabindex="0"><div class="kpi__label"><?= e(t($columnLabels[$key])) ?></div><div class="kpi__value"><?= e(format_money($totals[$key] ?? 0)) ?></div></div>
     <?php endforeach; ?>
 </div>
 

@@ -91,7 +91,7 @@ $approvalBadge = ['pending' => 'waiting_part', 'approved' => 'available', 'rejec
 <?php endif; ?>
 
 <?php /* Chiffres clés sur une seule bande ; un montant nul s'efface (« — ») pour ne laisser ressortir que l'utile. */ ?>
-<div class="edb-stats">
+<div class="edb-stats" data-kpis-report=".edb-lines">
     <div class="edb-stat"><span><?= e(t('edb.estimated')) ?></span><strong><?= $edb['estimated_amount'] !== null ? e(format_money($edb['estimated_amount'])) : e(t('edb.missing')) ?></strong></div>
     <div class="edb-stat<?= $engaged > 0 ? '' : ' edb-stat--off' ?>"><span><?= e(t('edb.engaged')) ?></span><strong><?= $engaged > 0 ? e(format_money($engaged)) : '—' ?></strong></div>
     <div class="edb-stat<?= $received > 0 ? '' : ' edb-stat--off' ?>"><span><?= e(t('edb.received_value')) ?></span><strong><?= $received > 0 ? e(format_money($received)) : '—' ?></strong></div>

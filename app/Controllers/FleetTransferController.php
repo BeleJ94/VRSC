@@ -58,6 +58,7 @@ final class FleetTransferController extends Controller
         return $this->render('fleet_transfers/index', [
             'title' => t('nav.fleet_transfers'),
             'transfers' => $rows,
+            'all' => $all,
             'counts' => $counts,
             'late' => $late,
             'discrepancies' => $discrepancies,

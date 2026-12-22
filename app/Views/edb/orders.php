@@ -20,21 +20,21 @@ $lateOrders = count(array_unique(array_column(array_filter($outstanding, $isLate
 </div>
 
 <div class="edb-stats">
-    <div class="edb-stat<?= $open !== [] ? '' : ' edb-stat--off' ?>"><span><?= e(t('purchases.open')) ?></span><strong><?= e(count($open)) ?></strong></div>
-    <div class="edb-stat<?= $openValue > 0 ? '' : ' edb-stat--off' ?>"><span><?= e(t('purchases.open_value')) ?></span><strong><?= $openValue > 0 ? e(format_money($openValue)) : '—' ?></strong></div>
-    <div class="edb-stat<?= $outstandingValue > 0 ? '' : ' edb-stat--off' ?>"><span><?= e(t('purchases.to_receive')) ?></span><strong><?= $outstandingValue > 0 ? e(format_money($outstandingValue)) : '—' ?></strong></div>
-    <div class="edb-stat<?= $lateOrders > 0 ? ' edb-stat--bad' : ' edb-stat--off' ?>"><span><?= e(t('purchases.late')) ?></span><strong><?= $lateOrders > 0 ? e($lateOrders) : '—' ?></strong></div>
+    <div class="edb-stat<?= $open !== [] ? '' : ' edb-stat--off' ?>" data-report-table="#po-table" data-report-rows="status=issued|partially_received" data-report-icon="receipt-text" role="button" tabindex="0"><span><?= e(t('purchases.open')) ?></span><strong><?= e(count($open)) ?></strong></div>
+    <div class="edb-stat<?= $openValue > 0 ? '' : ' edb-stat--off' ?>" data-report-table="#po-table" data-report-rows="status=issued|partially_received" data-report-icon="receipt-text" role="button" tabindex="0"><span><?= e(t('purchases.open_value')) ?></span><strong><?= $openValue > 0 ? e(format_money($openValue)) : '—' ?></strong></div>
+    <div class="edb-stat<?= $outstandingValue > 0 ? '' : ' edb-stat--off' ?>" data-report-table="#po-outstanding" data-report-icon="package-check" role="button" tabindex="0"><span><?= e(t('purchases.to_receive')) ?></span><strong><?= $outstandingValue > 0 ? e(format_money($outstandingValue)) : '—' ?></strong></div>
+    <div class="edb-stat<?= $lateOrders > 0 ? ' edb-stat--bad' : ' edb-stat--off' ?>" data-report-table="#po-outstanding" data-report-rows="late=1" data-report-icon="alarm-clock" role="button" tabindex="0"><span><?= e(t('purchases.late')) ?></span><strong><?= $lateOrders > 0 ? e($lateOrders) : '—' ?></strong></div>
 </div>
 
 <?php if ($outstanding !== []): ?>
 <section class="card po-card" id="outstanding">
     <div class="card__title"><h2><?= e(t('purchases.to_receive')) ?> <span class="chip"><?= e(count($outstanding)) ?></span></h2></div>
     <div class="table-wrap">
-        <table class="table table--compact" data-no-dt>
+        <table class="table table--compact" id="po-outstanding" data-no-dt>
             <thead><tr><th><?= e(t('purchases.order')) ?></th><th><?= e(t('fields.supplier_id')) ?></th><th><?= e(t('edb.need')) ?></th><th class="num"><?= e(t('edb.remaining')) ?></th><th class="num"><?= e(t('js.stock.value')) ?></th><th><?= e(t('purchases.late')) ?></th><th></th></tr></thead>
             <tbody>
                 <?php foreach ($outstanding as $row): ?>
-                    <tr>
+                    <tr data-late="<?= $isLate($row) ? '1' : '0' ?>">
                         <td><a href="<?= e(url('/purchases/' . $row['order_id'])) ?>"><strong><?= e($row['reference']) ?></strong></a><br><span class="muted small"><?= e($row['request_reference']) ?></span></td>
                         <td><?= e($row['supplier']) ?><br><span class="muted small"><?= e($row['site']) ?></span></td>
                         <td><?= e($row['description']) ?></td>

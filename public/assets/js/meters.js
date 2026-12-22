@@ -188,7 +188,20 @@
   }
 
   $(document).on('click', '[data-meters-filter]', function () { setFilter(this.dataset.metersFilter); });
-  $(document).on('click', '[data-meters-kpi]', function () { setFilter(this.dataset.metersKpi); });
+  // Un chiffre ouvre les engins concernés en fenêtre (tableau avec export, ou fiche courte pour un seul engin).
+  $(document).on('click', '[data-meters-kpi]', function () {
+    var key = this.dataset.metersKpi;
+    var rows = state.rows.filter(FILTERS[key]);
+    if (!rows.length || !window.PM || !window.PM.report) return setFilter(key);
+    window.PM.report({ id: 'meters-' + key, title: $.trim($(this).find('.kpi__label').text()), subtitle: '', icon: 'gauge',
+      headers: [t('fields.equipment_id'), t('fields.site_id'), t('fields.hour_meter'), t('fields.odometer_km'), t('js.meters.col_last'), t('js.meters.col_next'), t('fields.status')],
+      types: ['text', 'text', 'num', 'num', 'text', 'text', 'text'],
+      rows: rows.map(function (r) {
+        return [r.code + ' – ' + r.name, r.site, r.hour_meter, r.odometer_km, r.last_reading_at === null ? t('js.meters.never') : Core.formatDate(r.last_reading_at, locale),
+          r.plans[0] ? r.plans[0].title + (r.plans[0].remaining === null ? '' : ' · ' + M.remaining(r.plans[0])) : '', t('meter_status.' + r.status)];
+      }),
+      links: rows.map(function (r) { return Core.fillUrl(urls.equipment, { id: r.id }); }), page: null }, this);
+  });
 
   // ---------------------------------------------------------------- Saisie d'un relevé
   $(document).on('click', '[data-meters-read]', function () {
