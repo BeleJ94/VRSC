@@ -102,6 +102,14 @@ final class StockService
                 }
             }
 
+            // Une pièce sortie pour un engin est imputée au projet de cet engin au jour du mouvement,
+            // sauf projet choisi explicitement : la consommation se ventile ainsi par projet et par engin.
+            $projectId = $options['project_id'] ?? null;
+            if ($projectId === null && $equipmentId !== null) {
+                $found = $this->db->fetchValue('SELECT project_id FROM equipment WHERE id = :id', ['id' => $equipmentId]);
+                $projectId = $found !== null ? (int) $found : null;
+            }
+
             $this->parts->setStock($partId, $siteId, $after, $newAvg !== null ? round($newAvg, 4) : null);
             $this->parts->addMovement($partId, $siteId, $type, $signed ? $delta : $quantity, $after, $workOrderId, $comment, $this->auth->user()?->id, $equipmentId, [
                 'delta' => $delta,
@@ -109,7 +117,7 @@ final class StockService
                 'unit_cost' => $cost,
                 'value' => $cost !== null ? round($delta * $cost, 2) : null,
                 'document_ref' => $options['document_ref'] ?? null,
-                'project_id' => $options['project_id'] ?? null,
+                'project_id' => $projectId,
                 'department_id' => $options['department_id'] ?? null,
                 'supplier_id' => $options['supplier_id'] ?? null,
                 'transfer_id' => $options['transfer_id'] ?? null,

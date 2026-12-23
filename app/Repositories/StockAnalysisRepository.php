@@ -69,8 +69,8 @@ final class StockAnalysisRepository extends Repository
                FROM stock_movements m
                JOIN parts p ON p.id = m.part_id
                JOIN sites s ON s.id = m.site_id
-               LEFT JOIN projects pj ON pj.id = m.project_id
                LEFT JOIN equipment e ON e.id = m.equipment_id
+               LEFT JOIN projects pj ON pj.id = COALESCE(m.project_id, e.project_id)
               WHERE m.type = 'out' AND m.moved_on >= :start AND $scopeSql$siteSql
               GROUP BY label, month",
             $params
@@ -116,8 +116,8 @@ final class StockAnalysisRepository extends Repository
                FROM stock_movements m
                JOIN parts p ON p.id = m.part_id
                JOIN sites s ON s.id = m.site_id
-               LEFT JOIN projects pj ON pj.id = m.project_id
                LEFT JOIN equipment e ON e.id = m.equipment_id
+               LEFT JOIN projects pj ON pj.id = COALESCE(m.project_id, e.project_id)
               WHERE m.type = 'out' AND m.moved_on >= :start AND $scopeSql$siteSql
               GROUP BY label, p.id
               ORDER BY amount DESC",

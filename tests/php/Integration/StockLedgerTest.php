@@ -7,6 +7,7 @@ namespace Tests\Integration;
 use App\Core\DataTableRequest;
 use App\Core\HttpException;
 use App\Core\ValidationException;
+use App\Repositories\StockAnalysisRepository;
 use App\Repositories\StockLedgerRepository;
 use App\Services\ApprovalWorkflow;
 use App\Services\StockInventoryService;
@@ -172,6 +173,28 @@ final class StockLedgerTest extends DatabaseTestCase
         }
         self::assertSame(10.0, $this->qty($this->kolwezi));
         self::assertSame(2, (int) $this->value('SELECT COUNT(*) FROM stock_movements'));
+    }
+
+    /** § 3.4 : la consommation se ventile par projet ; une sortie pour un engin reprend le projet de l'engin. */
+    public function testIssueForAnEquipmentIsAllocatedToItsProject(): void
+    {
+        $project = $this->db->insert('INSERT INTO projects (site_id, code, name) VALUES (:s, :c, :n)', ['s' => $this->kolwezi, 'c' => 'PRJ-K1', 'n' => 'Fosse']);
+        $other = $this->db->insert('INSERT INTO projects (site_id, code, name) VALUES (:s, :c, :n)', ['s' => $this->kolwezi, 'c' => 'PRJ-K2', 'n' => 'Route']);
+        $equipment = $this->createEquipment($this->kolwezi, 'CAM-01');
+        $this->db->execute('UPDATE equipment SET project_id = :p WHERE id = :e', ['p' => $project, 'e' => $equipment]);
+        $stock = $this->stock($this->keeperK);
+        $base = ['site_id' => $this->kolwezi];
+        $stock->moveFromInput($this->part, $base + ['type' => 'receipt', 'quantity' => '10', 'unit_cost' => '10']);
+
+        $stock->moveFromInput($this->part, $base + ['type' => 'out', 'quantity' => '2', 'equipment_id' => $equipment]);
+        $stock->moveFromInput($this->part, $base + ['type' => 'out', 'quantity' => '1', 'equipment_id' => $equipment, 'project_id' => $other]);
+        self::assertSame([$project, $other], array_map('intval', array_column($this->db->fetchAll("SELECT project_id FROM stock_movements WHERE type = 'out' ORDER BY id"), 'project_id')), 'Projet de l\'engin, sauf choix explicite');
+
+        // Ancienne sortie sans projet : rattachée au projet actuel de l'engin dans l'état de consommation.
+        $this->db->execute("UPDATE stock_movements SET project_id = NULL WHERE type = 'out' AND project_id = :p", ['p' => $project]);
+        $rows = array_column($this->service($this->logistics, StockAnalysisRepository::class)->consumption('project', 1)['rows'], 'total', 'label');
+        self::assertEqualsWithDelta(20.0, (float) ($rows['PRJ-K1 – Fosse'] ?? 0), 0.01);
+        self::assertEqualsWithDelta(10.0, (float) ($rows['PRJ-K2 – Route'] ?? 0), 0.01);
     }
 
     // --- R6 : transfert intermagasins -------------------------------------------
