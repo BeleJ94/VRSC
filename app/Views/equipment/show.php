@@ -65,49 +65,196 @@ $openWo = count(array_filter($workOrders, static fn (array $w) => in_array($w['s
     </div>
 </div>
 
-<div class="vitals">
-    <div class="vital">
-        <span class="vital__icon"><i data-lucide="timer"></i></span>
-        <div><div class="vital__label"><?= e(t('fields.hour_meter')) ?></div>
-        <div class="vital__value"><?= $item['hour_meter'] !== null ? e(format_number($item['hour_meter'])) . '<small> h</small>' : '—' ?></div></div>
-    </div>
-    <div class="vital">
-        <span class="vital__icon"><i data-lucide="route"></i></span>
-        <div><div class="vital__label"><?= e(t('fields.odometer_km')) ?></div>
-        <div class="vital__value"><?= $item['odometer_km'] !== null ? e(format_number($item['odometer_km'])) . '<small> km</small>' : '—' ?></div></div>
-    </div>
-    <div class="vital">
-        <span class="vital__icon vital__icon--<?= e($fuelClass) ?>"><i data-lucide="fuel"></i></span>
-        <div class="vital__grow"><div class="vital__label"><?= e(t('fields.fuel_level')) ?></div>
-        <div class="vital__value"><?php if ($item['fuel_liters'] !== null): ?><?= e(format_number((float) $item['fuel_liters'], fmod((float) $item['fuel_liters'], 1.0) === 0.0 ? 0 : 1)) ?><small> L · <?= e($fuel) ?> %</small><?php else: ?><?= $fuel !== null ? e($fuel) . '<small> %</small>' : '—' ?><?php endif; ?></div>
-        <div class="muted small"><?= e($fuelGauge && $fuelGauge['name']
-            ? $fuelGauge['name'] . ($fuelGauge['capacity'] ? ' · ' . t('equipment.tank_l', ['n' => format_number($fuelGauge['capacity'])]) : '')
-            : t('equipment.fuel_gauge_unset')) ?></div>
-        <?php if ($fuel !== null): ?><div class="meter meter--<?= e($fuelClass) ?>"><span style="width: <?= e($fuel) ?>%"></span></div><?php endif; ?></div>
-    </div>
-    <div class="vital">
-        <span class="vital__icon"><i data-lucide="file-signature"></i></span>
-        <div><div class="vital__label"><?= e(t('ownership.' . $item['ownership'])) ?><?= $item['contract_ref'] ? ' · ' . e($item['contract_ref']) : '' ?></div>
-        <div class="vital__value vital__value--sm">
-            <?php if ($item['ownership'] === 'owned'): ?>
-                <?= e($item['assignment'] ?: t('equipment.no_assignment')) ?>
-            <?php elseif ($daysLeft !== null): ?>
-                <span class="<?= $daysLeft < 0 ? 'overdue' : ($daysLeft <= 30 ? 'text-warn' : '') ?>"><?= e($daysLeft < 0 ? t('equipment.contract_expired', ['days' => -$daysLeft]) : t('equipment.contract_days_left', ['days' => $daysLeft])) ?></span>
-            <?php else: ?>—<?php endif; ?>
-        </div></div>
-    </div>
-    <a class="vital<?= $openWo > 0 ? ' vital--alert' : '' ?>" href="<?= e(url('/work-orders', ['equipment_id' => $item['id'], 'status' => 'active'])) ?>">
-        <span class="vital__icon"><i data-lucide="wrench"></i></span>
-        <div><div class="vital__label"><?= e(t('js.open_wo')) ?></div>
-        <div class="vital__value"><?= e($openWo) ?></div></div>
-    </a>
+<?php
+// Chiffres clés : chacun ouvre son détail en fenêtre (liste avec export, ou fiche courte pour une seule ligne).
+$isKm = $item['meter_basis'] === 'km';
+$meter = $isKm ? $item['odometer_km'] : $item['hour_meter'];
+$docRows = [];
+$docOk = 0;
+$docIssues = 0;
+$docRequired = 0;
+foreach ($documents as $group) {
+    $d = $group['current'];
+    if ($d === null && $group['exemption'] !== null) {
+        $docRows[] = [doc_type_label($group['type']), t('documents.not_applicable'), '', '', null];
+        continue;
+    }
+    $docRequired++;
+    $state = $d === null ? 'missing' : (string) $d['state'];
+    $docOk += in_array($state, ['valid', 'none', ''], true) || ($d !== null && !in_array($state, ['expired', 'soon', 'renewing'], true)) ? 1 : 0;
+    $docIssues += in_array($state, ['missing', 'expired'], true) ? 1 : 0;
+    $docRows[] = [doc_type_label($group['type']), trim(strip_tags(document_badge($d))), (string) ($d['issuer'] ?? ''), (string) ($d['reference'] ?? ''), $d['expires_at'] ?? null ? format_date($d['expires_at']) : ''];
+}
+$activePlans = array_values(array_filter($plans, static fn (array $p): bool => (bool) $p['is_active']));
+usort($activePlans, static fn (array $a, array $b): int => [$a['next_due_date'] ?? '9999', $a['next_due_hours'] ?? PHP_INT_MAX] <=> [$b['next_due_date'] ?? '9999', $b['next_due_hours'] ?? PHP_INT_MAX]);
+$nextPlan = $activePlans[0] ?? null;
+$planDue = static fn (array $p): string => implode(' · ', array_filter([format_date($p['next_due_date']) ?: null, $p['next_due_hours'] !== null ? format_number($p['next_due_hours']) . ' h' : null, $p['next_due_km'] !== null ? format_number($p['next_due_km']) . ' km' : null]));
+$fuelText = $item['fuel_liters'] !== null
+    ? format_number((float) $item['fuel_liters'], fmod((float) $item['fuel_liters'], 1.0) === 0.0 ? 0 : 1) . ' L · ' . $fuel . ' %'
+    : ($fuel !== null ? $fuel . ' %' : '');
+$contractText = $item['ownership'] === 'owned'
+    ? ($item['assignment'] ?: t('equipment.no_assignment'))
+    : ($daysLeft !== null ? ($daysLeft < 0 ? t('equipment.contract_expired', ['days' => -$daysLeft]) : t('equipment.contract_days_left', ['days' => $daysLeft])) : '—');
+$eqReports = [
+    'eq-rep-readings' => ['title' => t('equipment.readings'), 'subtitle' => $item['code'], 'icon' => 'gauge',
+        'headers' => [t('js.date'), t('fields.hour_meter'), t('fields.odometer_km'), t('fields.fuel_level'), t('js.readings.by'), t('fields.note')],
+        'types' => ['text', 'num', 'num', 'text', 'text', 'text'],
+        'rows' => array_map(static fn (array $r): array => [format_date($r['recorded_at'], true), $r['hour_meter'] !== null ? (int) $r['hour_meter'] : null, $r['odometer_km'] !== null ? (int) $r['odometer_km'] : null,
+            $r['fuel_level'] !== null ? (int) $r['fuel_level'] . ' %' : '', (string) ($r['recorded_by'] ?? ''), (string) ($r['note'] ?? '')], array_slice($readings, 0, 300)),
+        'page' => url('/meters', ['equipment_id' => $item['id']])],
+    'eq-rep-contract' => ['title' => t('ownership.' . $item['ownership']), 'subtitle' => $item['code'], 'icon' => 'file-signature',
+        'headers' => [t('fields.ownership'), t('fields.assignment'), t('fields.owner_name'), t('fields.contract_ref'), t('fields.contract_party'), t('equipment.contract_period')],
+        'types' => ['text', 'text', 'text', 'text', 'text', 'text'],
+        'rows' => [[t('ownership.' . $item['ownership']), (string) ($item['assignment'] ?? ''), (string) ($item['owner_name'] ?? ''), (string) ($item['contract_ref'] ?? ''), (string) ($item['contract_party'] ?? ''),
+            $item['ownership'] !== 'owned' ? (format_date($item['contract_start']) ?: '…') . ' – ' . (format_date($item['contract_end']) ?: '…') : '']]],
+    'eq-rep-docs' => ['title' => t('documents.title'), 'subtitle' => $item['code'], 'icon' => 'file-badge',
+        'headers' => [t('fields.document_type_id'), t('fields.status'), t('fields.issuer'), t('fields.reference'), t('fields.expires_at')],
+        'types' => ['text', 'text', 'text', 'text', 'text'], 'rows' => $docRows, 'page' => url($eqUrl) . '#documents'],
+    'eq-rep-plans' => ['title' => t('nav.preventive'), 'subtitle' => $item['code'], 'icon' => 'calendar-clock',
+        'headers' => [t('fields.title'), t('preventive.next_due'), t('fields.status')],
+        'types' => ['text', 'text', 'text'],
+        'rows' => array_map(static fn (array $p): array => [$p['title'], $planDue($p), $p['is_active'] ? t('equipment.plan_active') : t('common.inactive')], $plans)],
+];
+$eqTiles = [
+    ['label' => t($isKm ? 'fields.odometer_km' : 'fields.hour_meter'), 'value' => $meter !== null ? format_number($meter) . ($isKm ? ' km' : ' h') : '', 'tone' => '',
+        'hint' => $item['meter_updated_at'] ? t('equipment.kpi_last', ['date' => format_date($item['meter_updated_at'])]) : '', 'open' => $readings !== [] ? ' data-report="eq-rep-readings"' : ''],
+    ['label' => t('fields.fuel_level'), 'value' => $fuelText, 'tone' => $fuelClass === 'bad' ? 'bad' : ($fuelClass === 'warn' ? 'warn' : ''),
+        'hint' => $fuelGauge && $fuelGauge['name'] ? $fuelGauge['name'] : '', 'open' => $readings !== [] ? ' data-report="eq-rep-readings"' : ''],
+    ['label' => t('ownership.' . $item['ownership']), 'value' => $contractText, 'tone' => 'text' . ($daysLeft !== null && $daysLeft < 0 ? ' edb-stat--bad' : ''),
+        'hint' => (string) ($item['contract_ref'] ?? ''), 'open' => ' data-report="eq-rep-contract"'],
+    ['label' => t('js.open_wo'), 'value' => $openWo > 0 ? (string) $openWo : '', 'tone' => 'bad', 'hint' => '', 'open' => ' data-report-table="#eq-wo" data-report-rows="open=1" data-report-title="' . e(t('js.open_wo')) . '" data-report-icon="wrench"'],
+    ['label' => t('documents.title'), 'value' => $docRequired > 0 ? $docOk . ' / ' . $docRequired : '', 'tone' => $docIssues > 0 ? 'bad' : ($docOk < $docRequired ? 'warn' : ''),
+        'hint' => $docIssues > 0 ? t('equipment.kpi_docs_issue', ['n' => $docIssues]) : t('equipment.kpi_docs'), 'open' => ' data-report="eq-rep-docs"'],
+    ['label' => t('nav.preventive'), 'value' => $nextPlan !== null ? (explode(' · ', $planDue($nextPlan))[0] ?: '—') : '', 'tone' => '', 'hint' => $nextPlan !== null ? $nextPlan['title'] : '', 'open' => ' data-report="eq-rep-plans"'],
+];
+?>
+<div class="risk-strip stk-strip eq-strip">
+    <?php foreach ($eqTiles as $tile): ?>
+        <?php $off = $tile['value'] === '' || $tile['value'] === '—'; ?>
+        <button type="button" class="edb-stat<?= $off ? ' edb-stat--off' : ($tile['tone'] !== '' ? ' edb-stat--' . e($tile['tone']) : '') ?>"<?= $off ? ' disabled' : $tile['open'] ?>>
+            <span><?= e($tile['label']) ?></span>
+            <strong title="<?= e($tile['value']) ?>"><?= $off ? '—' : e($tile['value']) ?></strong>
+            <em<?= $tile['hint'] === '' || $off ? ' hidden' : '' ?>><?= e($tile['hint']) ?></em>
+        </button>
+    <?php endforeach; ?>
 </div>
-<?php if ($item['meter_updated_at']): ?>
-    <p class="muted small vitals__foot"><?= e(t('equipment.last_reading', ['date' => format_date($item['meter_updated_at'], true)])) ?></p>
-<?php endif; ?>
+<?php foreach ($eqReports as $repId => $rep): ?><script type="application/json" id="<?= e($repId) ?>"><?= json_for_html($rep) ?></script><?php endforeach; ?>
 
+
+        <?php if ($release !== null && ($release['status'] === 'pending' || ($release['status'] === 'rejected' && $item['status'] === 'breakdown'))): ?>
+        <section class="card" id="release">
+            <div class="card__title">
+                <h2><?= e(t('release.title')) ?> · <span class="mono"><?= e($release['reference']) ?></span></h2>
+                <span class="badge badge--<?= $release['status'] === 'pending' ? 'pending_release' : 'breakdown' ?>"><?= e($release['status'] === 'pending' ? t('release.pending') : t('release.rejected')) ?></span>
+            </div>
+            <p><?= e($release['status'] === 'pending' ? t('release.pending_hint') : t('release.rejected_hint')) ?></p>
+            <p class="muted small">
+                <?php if ($release['work_order_id']): ?><a href="<?= e(url('/work-orders/' . $release['work_order_id'])) ?>"><?= e($release['work_order_ref']) ?></a><?php else: ?><?= e($release['reason']) ?><?php endif; ?>
+                · <?= e(format_date($release['requested_at'], true)) ?>
+            </p>
+        </section>
+        <?= $view->partial('partials/approval', ['approval' => $release['approval']]) ?>
+        <?php endif; ?>
+
+<?php
+$docCount = count($documents);
+$eqTabs = [
+    'overview' => [t('report_eq.summary'), null],
+    'maintenance' => [t('equipment.tab_maintenance'), count($workOrders)],
+    'documents' => [t('documents.title'), $docCount],
+    'readings' => [t('equipment.tab_readings'), count($readings)],
+    'history' => [t('equipment.tab_history'), count($history)],
+];
+?>
+<div class="eq-panes" data-panes>
+    <nav class="chips eq-tabs" aria-label="<?= e($item['code']) ?>">
+        <?php foreach ($eqTabs as $key => [$label, $n]): ?>
+            <a class="chip-btn" data-value="<?= e($key) ?>" href="#<?= e($key) ?>" aria-pressed="<?= $key === 'overview' ? 'true' : 'false' ?>"><?= e($label) ?><?php if ($n !== null): ?> <b><?= e($n) ?></b><?php endif; ?></a>
+        <?php endforeach; ?>
+    </nav>
+    <div data-pane="overview">
 <div class="grid grid--main-side">
     <div>
+        <?php
+        // Une information vide est soit « non applicable » (déclarée), soit « manquante » : jamais un simple tiret.
+        $info = static function (string $field, ?string $display) use ($infoStates): string {
+            return match ($infoStates[$field]) {
+                'filled' => e($display),
+                'na' => '<span class="muted">' . e(t('equipment.info_na')) . '</span>',
+                default => '<span class="badge badge--waiting_part">' . e(t('equipment.info_missing')) . '</span>',
+            };
+        };
+        $powerUnits = ['hp' => 'power_unit.hp', 'kw' => 'power_unit.kw', 'kva' => 'power_unit.kva'];
+        $capacityUnits = ['t' => 'capacity_unit.t', 'kg' => 'capacity_unit.kg', 'm3' => 'capacity_unit.m3', 'l' => 'capacity_unit.l', 'seats' => 'capacity_unit.seats'];
+        $fuelReference = $item['fuel_reference'] ?? $item['model_fuel_reference'];
+        ?>
+        <section class="card">
+            <div class="card__title"><h2><?= e(t('equipment.details')) ?></h2></div>
+            <dl class="dl dl--2col">
+                <dt><?= e(t('fields.brand_id')) ?> / <?= e(t('fields.model_id')) ?></dt><dd><?= e(trim(($item['brand'] ?? '') . ' ' . ($item['model'] ?? '')) ?: '—') ?></dd>
+                <dt><?= e(t('fields.category_id')) ?></dt><dd><?= e($item['category'] ?? '—') ?></dd>
+                <dt><?= e(t('fields.chassis_number')) ?></dt><dd class="mono"><?= $info('chassis_number', $item['chassis_number']) ?></dd>
+                <dt><?= e(t('fields.plate_number')) ?></dt><dd class="mono"><?= $info('plate_number', $item['plate_number']) ?></dd>
+                <dt><?= e(t('fields.serial_number')) ?></dt><dd class="mono"><?= $info('serial_number', $item['serial_number']) ?></dd>
+                <dt><?= e(t('fields.year_made')) ?></dt><dd><?= $info('year_made', (string) $item['year_made']) ?></dd>
+                <dt><?= e(t('fields.power_value')) ?></dt><dd><?= $info('power', $item['power_value'] !== null ? format_number($item['power_value'], 1) . ' ' . t($powerUnits[$item['power_unit']] ?? 'power_unit.hp') : null) ?></dd>
+                <dt><?= e(t('fields.capacity_value')) ?></dt><dd><?= $info('capacity', $item['capacity_value'] !== null ? format_number($item['capacity_value'], 2) . ' ' . t($capacityUnits[$item['capacity_unit']] ?? 'capacity_unit.t') : null) ?></dd>
+                <dt><?= e(t('fields.color')) ?></dt><dd><?= $info('color', $item['color']) ?></dd>
+                <dt><?= e(t('fields.commissioned_at')) ?></dt><dd><?= $info('commissioned_at', format_date($item['commissioned_at'])) ?></dd>
+                <dt><?= e(t('fields.acquired_at')) ?></dt><dd><?= $info('acquired_at', format_date($item['acquired_at'])) ?></dd>
+                <dt><?= e(t('fields.owner_name')) ?></dt><dd><?= $info('owner_name', $item['owner_name']) ?></dd>
+                <dt><?= e(t('fields.project_id')) ?></dt><dd><?= $item['project'] ? e($item['project_code'] . ' – ' . $item['project']) : '—' ?></dd>
+                <dt><?= e(t('fields.cost_center_id')) ?></dt><dd><?= $item['cost_center'] ? e($item['cost_center_code'] . ' – ' . $item['cost_center']) : '<span class="badge badge--waiting_part">' . e(t('equipment.info_missing')) . '</span>' ?></dd>
+                <dt><?= e(t('fields.fuel_reference')) ?></dt><dd><?= $fuelReference !== null ? e(format_number($fuelReference, 2)) . ' ' . e($item['meter_basis'] === 'km' ? 'L/100 km' : 'L/h') . ($item['fuel_reference'] === null ? ' <span class="muted small">(' . e(t('equipment.from_model')) . ')</span>' : '') : '<span class="badge badge--waiting_part">' . e(t('equipment.info_missing')) . '</span>' ?></dd>
+                <dt><?= e(t('fields.assignment')) ?></dt><dd><?= e($item['assignment'] ?? '—') ?></dd>
+                <dt><?= e(t('fields.ownership')) ?></dt><dd><?= e(t('ownership.' . $item['ownership'])) ?></dd>
+                <?php if ($item['ownership'] !== 'owned'): ?>
+                    <dt><?= e(t('fields.contract_ref')) ?></dt><dd><?= e($item['contract_ref'] ?? '—') ?></dd>
+                    <dt><?= e(t('fields.contract_party')) ?></dt><dd><?= e($item['contract_party'] ?? '—') ?></dd>
+                    <dt><?= e(t('equipment.contract_period')) ?></dt><dd><?= e(format_date($item['contract_start']) ?: '…') ?> → <?= e(format_date($item['contract_end']) ?: '…') ?></dd>
+                <?php endif; ?>
+                <?php if ($item['notes']): ?><dt><?= e(t('fields.notes')) ?></dt><dd><?= nl2br(e($item['notes'])) ?></dd><?php endif; ?>
+            </dl>
+        </section>
+    </div>
+    <div>
+        <section class="card">
+            <div class="card__title">
+                <h2><?= e(t('equipment.crew')) ?></h2>
+                <?php if ($currentUser->can('equipment.assign')): ?>
+                    <button type="button" class="btn btn--sm" data-open="#assign-dialog"><i data-lucide="user-plus"></i><?= e(t('equipment.assign')) ?></button>
+                <?php endif; ?>
+            </div>
+            <?php if ($assignments === []): ?>
+                <p class="empty"><?= e(t('equipment.no_crew')) ?></p>
+            <?php else: ?>
+                <ul class="crew">
+                    <?php foreach ($assignments as $a): ?>
+                        <li>
+                            <span class="shift-badge shift-badge--<?= e($a['shift']) ?>" title="<?= e(t('shift.' . $a['shift'])) ?>"><i data-lucide="<?= e(['day' => 'sun', 'night' => 'moon', 'rotation' => 'repeat'][$a['shift']]) ?>"></i></span>
+                            <span class="crew__name"><strong><?= e($a['name']) ?></strong><small><?= e(t('job.' . $a['job'])) ?> · <?= e(t('equipment.since', ['date' => format_date($a['started_at'])])) ?></small></span>
+                            <?php if ($a['phone']): ?><a class="icon-btn" href="tel:<?= e(preg_replace('/[^\d+]/', '', $a['phone'])) ?>" title="<?= e($a['phone']) ?>"><i data-lucide="phone"></i></a><?php endif; ?>
+                            <?php if ($currentUser->can('equipment.assign')): ?>
+                                <form method="post" action="<?= e(url($eqUrl . '/assignments/' . $a['id'] . '/end')) ?>" data-confirm="<?= e(t('equipment.unassign_confirm', ['name' => $a['name']])) ?>">
+                                    <?= csrf_field() ?><button type="submit" class="icon-btn icon-btn--danger" title="<?= e(t('equipment.unassign')) ?>" aria-label="<?= e(t('equipment.unassign')) ?>"><i data-lucide="user-minus"></i></button>
+                                </form>
+                            <?php endif; ?>
+                        </li>
+                    <?php endforeach; ?>
+                </ul>
+            <?php endif; ?>
+            <?php if ($assignmentHistory !== []): ?>
+                <details class="crew-history">
+                    <summary><?= e(t('equipment.crew_history', ['count' => count($assignmentHistory)])) ?></summary>
+                    <ul class="timeline timeline--dense">
+                        <?php foreach ($assignmentHistory as $a): ?>
+                            <li><strong><?= e($a['name']) ?></strong> · <?= e(t('shift.' . $a['shift'])) ?><time><?= e(format_date($a['started_at'])) ?> → <?= e(format_date($a['ended_at'])) ?></time></li>
+                        <?php endforeach; ?>
+                    </ul>
+                </details>
+            <?php endif; ?>
+        </section>
+
         <section class="card">
             <div class="card__title">
                 <h2><?= e(t('equipment.photos')) ?> <span class="muted small"><?= e(count($photos)) ?></span></h2>
@@ -152,62 +299,57 @@ $openWo = count(array_filter($workOrders, static fn (array $w) => in_array($w['s
                 </div>
             <?php endif; ?>
         </section>
-
-        <?php if ($release !== null && ($release['status'] === 'pending' || ($release['status'] === 'rejected' && $item['status'] === 'breakdown'))): ?>
-        <section class="card" id="release">
-            <div class="card__title">
-                <h2><?= e(t('release.title')) ?> · <span class="mono"><?= e($release['reference']) ?></span></h2>
-                <span class="badge badge--<?= $release['status'] === 'pending' ? 'pending_release' : 'breakdown' ?>"><?= e($release['status'] === 'pending' ? t('release.pending') : t('release.rejected')) ?></span>
-            </div>
-            <p><?= e($release['status'] === 'pending' ? t('release.pending_hint') : t('release.rejected_hint')) ?></p>
-            <p class="muted small">
-                <?php if ($release['work_order_id']): ?><a href="<?= e(url('/work-orders/' . $release['work_order_id'])) ?>"><?= e($release['work_order_ref']) ?></a><?php else: ?><?= e($release['reason']) ?><?php endif; ?>
-                · <?= e(format_date($release['requested_at'], true)) ?>
-            </p>
-        </section>
-        <?= $view->partial('partials/approval', ['approval' => $release['approval']]) ?>
-        <?php endif; ?>
-
-        <?php
-        // Une information vide est soit « non applicable » (déclarée), soit « manquante » : jamais un simple tiret.
-        $info = static function (string $field, ?string $display) use ($infoStates): string {
-            return match ($infoStates[$field]) {
-                'filled' => e($display),
-                'na' => '<span class="muted">' . e(t('equipment.info_na')) . '</span>',
-                default => '<span class="badge badge--waiting_part">' . e(t('equipment.info_missing')) . '</span>',
-            };
-        };
-        $powerUnits = ['hp' => 'power_unit.hp', 'kw' => 'power_unit.kw', 'kva' => 'power_unit.kva'];
-        $capacityUnits = ['t' => 'capacity_unit.t', 'kg' => 'capacity_unit.kg', 'm3' => 'capacity_unit.m3', 'l' => 'capacity_unit.l', 'seats' => 'capacity_unit.seats'];
-        $fuelReference = $item['fuel_reference'] ?? $item['model_fuel_reference'];
-        ?>
+    </div>
+</div>
+    </div>
+    <div data-pane="maintenance" hidden>
+<div class="grid grid--main-side">
+    <div>
         <section class="card">
-            <div class="card__title"><h2><?= e(t('equipment.details')) ?></h2></div>
-            <dl class="dl dl--2col">
-                <dt><?= e(t('fields.brand_id')) ?> / <?= e(t('fields.model_id')) ?></dt><dd><?= e(trim(($item['brand'] ?? '') . ' ' . ($item['model'] ?? '')) ?: '—') ?></dd>
-                <dt><?= e(t('fields.category_id')) ?></dt><dd><?= e($item['category'] ?? '—') ?></dd>
-                <dt><?= e(t('fields.chassis_number')) ?></dt><dd class="mono"><?= $info('chassis_number', $item['chassis_number']) ?></dd>
-                <dt><?= e(t('fields.plate_number')) ?></dt><dd class="mono"><?= $info('plate_number', $item['plate_number']) ?></dd>
-                <dt><?= e(t('fields.serial_number')) ?></dt><dd class="mono"><?= $info('serial_number', $item['serial_number']) ?></dd>
-                <dt><?= e(t('fields.year_made')) ?></dt><dd><?= $info('year_made', (string) $item['year_made']) ?></dd>
-                <dt><?= e(t('fields.power_value')) ?></dt><dd><?= $info('power', $item['power_value'] !== null ? format_number($item['power_value'], 1) . ' ' . t($powerUnits[$item['power_unit']] ?? 'power_unit.hp') : null) ?></dd>
-                <dt><?= e(t('fields.capacity_value')) ?></dt><dd><?= $info('capacity', $item['capacity_value'] !== null ? format_number($item['capacity_value'], 2) . ' ' . t($capacityUnits[$item['capacity_unit']] ?? 'capacity_unit.t') : null) ?></dd>
-                <dt><?= e(t('fields.color')) ?></dt><dd><?= $info('color', $item['color']) ?></dd>
-                <dt><?= e(t('fields.commissioned_at')) ?></dt><dd><?= $info('commissioned_at', format_date($item['commissioned_at'])) ?></dd>
-                <dt><?= e(t('fields.acquired_at')) ?></dt><dd><?= $info('acquired_at', format_date($item['acquired_at'])) ?></dd>
-                <dt><?= e(t('fields.owner_name')) ?></dt><dd><?= $info('owner_name', $item['owner_name']) ?></dd>
-                <dt><?= e(t('fields.project_id')) ?></dt><dd><?= $item['project'] ? e($item['project_code'] . ' – ' . $item['project']) : '—' ?></dd>
-                <dt><?= e(t('fields.cost_center_id')) ?></dt><dd><?= $item['cost_center'] ? e($item['cost_center_code'] . ' – ' . $item['cost_center']) : '<span class="badge badge--waiting_part">' . e(t('equipment.info_missing')) . '</span>' ?></dd>
-                <dt><?= e(t('fields.fuel_reference')) ?></dt><dd><?= $fuelReference !== null ? e(format_number($fuelReference, 2)) . ' ' . e($item['meter_basis'] === 'km' ? 'L/100 km' : 'L/h') . ($item['fuel_reference'] === null ? ' <span class="muted small">(' . e(t('equipment.from_model')) . ')</span>' : '') : '<span class="badge badge--waiting_part">' . e(t('equipment.info_missing')) . '</span>' ?></dd>
-                <dt><?= e(t('fields.assignment')) ?></dt><dd><?= e($item['assignment'] ?? '—') ?></dd>
-                <dt><?= e(t('fields.ownership')) ?></dt><dd><?= e(t('ownership.' . $item['ownership'])) ?></dd>
-                <?php if ($item['ownership'] !== 'owned'): ?>
-                    <dt><?= e(t('fields.contract_ref')) ?></dt><dd><?= e($item['contract_ref'] ?? '—') ?></dd>
-                    <dt><?= e(t('fields.contract_party')) ?></dt><dd><?= e($item['contract_party'] ?? '—') ?></dd>
-                    <dt><?= e(t('equipment.contract_period')) ?></dt><dd><?= e(format_date($item['contract_start']) ?: '…') ?> → <?= e(format_date($item['contract_end']) ?: '…') ?></dd>
+            <div class="card__title">
+                <h2><?= e(t('equipment.work_orders')) ?></h2>
+                <a href="<?= e(url('/work-orders', ['equipment_id' => $item['id'], 'status' => 'all'])) ?>"><?= e(t('common.see_all')) ?></a>
+            </div>
+            <?php if ($workOrders === []): ?>
+                <p class="empty"><?= e(t('common.none')) ?></p>
+            <?php else: ?>
+                <div class="table-wrap"><table class="table table--compact" id="eq-wo">
+                    <thead><tr><th><?= e(t('fields.reference')) ?></th><th><?= e(t('fields.title')) ?></th><th><?= e(t('fields.status')) ?></th><th><?= e(t('fields.reported_at')) ?></th><th class="num"><?= e(t('work_orders.parts_cost')) ?></th></tr></thead>
+                    <tbody>
+                    <?php foreach ($workOrders as $wo): ?>
+                        <tr data-open="<?= in_array($wo['status'], ['open', 'in_progress', 'waiting_part'], true) ? '1' : '0' ?>">
+                            <td class="nowrap"><a href="<?= e(url('/work-orders/' . $wo['id'])) ?>"><?= e($wo['reference']) ?></a></td>
+                            <td><?= e($wo['title']) ?> <span class="muted">· <?= e(label('wo_type', $wo['type'])) ?></span></td>
+                            <td><?= wo_status_badge($wo['status']) ?></td>
+                            <td class="nowrap"><?= e(format_date($wo['reported_at'])) ?></td>
+                            <td class="num nowrap"><?= (float) $wo['parts_cost'] > 0 ? e(format_money((float) $wo['parts_cost'])) : '<span class="muted">—</span>' ?></td>
+                        </tr>
+                    <?php endforeach; ?>
+                    </tbody>
+                </table></div>
+            <?php endif; ?>
+        </section>
+    </div>
+    <div>
+        <section class="card">
+            <div class="card__title">
+                <h2><?= e(t('nav.preventive')) ?></h2>
+                <?php if ($currentUser->can('preventive.manage')): ?>
+                    <a class="btn btn--sm" href="<?= e(url('/preventive/create', ['equipment_id' => $item['id']])) ?>"><i data-lucide="plus"></i><?= e(t('common.add')) ?></a>
                 <?php endif; ?>
-                <?php if ($item['notes']): ?><dt><?= e(t('fields.notes')) ?></dt><dd><?= nl2br(e($item['notes'])) ?></dd><?php endif; ?>
-            </dl>
+            </div>
+            <?php if ($plans === []): ?>
+                <p class="empty"><?= e(t('common.none')) ?></p>
+            <?php else: ?>
+                <ul class="timeline timeline--dense">
+                    <?php foreach ($plans as $plan): ?>
+                        <li>
+                            <strong><?= e($plan['title']) ?></strong><?= $plan['is_active'] ? '' : ' <span class="badge badge--neutral">' . e(t('common.inactive')) . '</span>' ?>
+                            <time><?= e(t('preventive.next_due')) ?> : <?= e(format_date($plan['next_due_date']) ?: '—') ?><?= $plan['next_due_hours'] !== null ? ' · ' . e(format_number($plan['next_due_hours'])) . ' h' : '' ?><?= $plan['next_due_km'] !== null ? ' · ' . e(format_number($plan['next_due_km'])) . ' km' : '' ?></time>
+                        </li>
+                    <?php endforeach; ?>
+                </ul>
+            <?php endif; ?>
         </section>
 
         <section class="card">
@@ -233,37 +375,11 @@ $openWo = count(array_filter($workOrders, static fn (array $w) => in_array($w['s
                 </table></div>
             <?php endif; ?>
         </section>
-
-        <section class="card">
-            <div class="card__title">
-                <h2><?= e(t('equipment.work_orders')) ?></h2>
-                <a href="<?= e(url('/work-orders', ['equipment_id' => $item['id'], 'status' => 'all'])) ?>"><?= e(t('common.see_all')) ?></a>
-            </div>
-            <?php if ($workOrders === []): ?>
-                <p class="empty"><?= e(t('common.none')) ?></p>
-            <?php else: ?>
-                <div class="table-wrap"><table class="table table--compact">
-                    <thead><tr><th><?= e(t('fields.reference')) ?></th><th><?= e(t('fields.title')) ?></th><th><?= e(t('fields.status')) ?></th><th><?= e(t('fields.reported_at')) ?></th><th class="num"><?= e(t('work_orders.parts_cost')) ?></th></tr></thead>
-                    <tbody>
-                    <?php foreach ($workOrders as $wo): ?>
-                        <tr>
-                            <td class="nowrap"><a href="<?= e(url('/work-orders/' . $wo['id'])) ?>"><?= e($wo['reference']) ?></a></td>
-                            <td><?= e($wo['title']) ?> <span class="muted">· <?= e(label('wo_type', $wo['type'])) ?></span></td>
-                            <td><?= wo_status_badge($wo['status']) ?></td>
-                            <td class="nowrap"><?= e(format_date($wo['reported_at'])) ?></td>
-                            <td class="num nowrap"><?= (float) $wo['parts_cost'] > 0 ? e(format_money((float) $wo['parts_cost'])) : '<span class="muted">—</span>' ?></td>
-                        </tr>
-                    <?php endforeach; ?>
-                    </tbody>
-                </table></div>
-            <?php endif; ?>
-        </section>
-
-        <?= $view->partial('partials/activity', ['activity' => $activity, 'subject' => $item['code'], 'entity' => 'equipment']) ?>
     </div>
-
-    <div>
-        <section class="card" id="documents">
+</div>
+    </div>
+    <div data-pane="documents" hidden>
+        <section class="card eq-docs" id="documents">
             <div class="card__title"><h2><?= e(t('documents.title')) ?></h2></div>
             <ul class="doc-list">
                 <?php foreach ($documents as $group): ?>
@@ -333,77 +449,10 @@ $openWo = count(array_filter($workOrders, static fn (array $w) => in_array($w['s
                 <?php endforeach; ?>
             </ul>
         </section>
-
-        <section class="card">
-            <div class="card__title">
-                <h2><?= e(t('equipment.crew')) ?></h2>
-                <?php if ($currentUser->can('equipment.assign')): ?>
-                    <button type="button" class="btn btn--sm" data-open="#assign-dialog"><i data-lucide="user-plus"></i><?= e(t('equipment.assign')) ?></button>
-                <?php endif; ?>
-            </div>
-            <?php if ($assignments === []): ?>
-                <p class="empty"><?= e(t('equipment.no_crew')) ?></p>
-            <?php else: ?>
-                <ul class="crew">
-                    <?php foreach ($assignments as $a): ?>
-                        <li>
-                            <span class="shift-badge shift-badge--<?= e($a['shift']) ?>" title="<?= e(t('shift.' . $a['shift'])) ?>"><i data-lucide="<?= e(['day' => 'sun', 'night' => 'moon', 'rotation' => 'repeat'][$a['shift']]) ?>"></i></span>
-                            <span class="crew__name"><strong><?= e($a['name']) ?></strong><small><?= e(t('job.' . $a['job'])) ?> · <?= e(t('equipment.since', ['date' => format_date($a['started_at'])])) ?></small></span>
-                            <?php if ($a['phone']): ?><a class="icon-btn" href="tel:<?= e(preg_replace('/[^\d+]/', '', $a['phone'])) ?>" title="<?= e($a['phone']) ?>"><i data-lucide="phone"></i></a><?php endif; ?>
-                            <?php if ($currentUser->can('equipment.assign')): ?>
-                                <form method="post" action="<?= e(url($eqUrl . '/assignments/' . $a['id'] . '/end')) ?>" data-confirm="<?= e(t('equipment.unassign_confirm', ['name' => $a['name']])) ?>">
-                                    <?= csrf_field() ?><button type="submit" class="icon-btn icon-btn--danger" title="<?= e(t('equipment.unassign')) ?>" aria-label="<?= e(t('equipment.unassign')) ?>"><i data-lucide="user-minus"></i></button>
-                                </form>
-                            <?php endif; ?>
-                        </li>
-                    <?php endforeach; ?>
-                </ul>
-            <?php endif; ?>
-            <?php if ($assignmentHistory !== []): ?>
-                <details class="crew-history">
-                    <summary><?= e(t('equipment.crew_history', ['count' => count($assignmentHistory)])) ?></summary>
-                    <ul class="timeline timeline--dense">
-                        <?php foreach ($assignmentHistory as $a): ?>
-                            <li><strong><?= e($a['name']) ?></strong> · <?= e(t('shift.' . $a['shift'])) ?><time><?= e(format_date($a['started_at'])) ?> → <?= e(format_date($a['ended_at'])) ?></time></li>
-                        <?php endforeach; ?>
-                    </ul>
-                </details>
-            <?php endif; ?>
-        </section>
-
-        <section class="card">
-            <div class="card__title">
-                <h2><?= e(t('equipment.fluids')) ?></h2>
-                <?php if ($currentUser->can('equipment.reading')): ?>
-                    <button type="button" class="btn btn--sm" data-open="#fluid-dialog"><i data-lucide="droplet"></i><?= e(t('equipment.fluid_add')) ?></button>
-                <?php endif; ?>
-            </div>
-            <?php if ($fluidRates !== []): ?>
-                <ul class="rate-list">
-                    <?php foreach ($fluidRates as $rate): ?>
-                        <li>
-                            <span><strong><?= e($rate['name']) ?></strong><small><?= e(t('equipment.fluid_90', ['qty' => format_qty($rate['quantity']), 'unit' => $rate['unit']])) ?></small></span>
-                            <span class="rate-list__value"><?= $rate['rate'] !== null ? e(format_number($rate['rate'], 1)) . '<small> ' . e($rate['unit']) . '/100 h</small>' : '—' ?></span>
-                        </li>
-                    <?php endforeach; ?>
-                </ul>
-            <?php endif; ?>
-            <?php if ($fluidLogs === []): ?>
-                <p class="empty"><?= e(t('equipment.no_fluid')) ?></p>
-            <?php else: ?>
-                <ul class="timeline timeline--dense">
-                    <?php foreach (array_slice($fluidLogs, 0, 6) as $log): ?>
-                        <li>
-                            <time><?= e(format_date($log['logged_at'], true)) ?><?= $log['logged_by'] ? ' · ' . e($log['logged_by']) : '' ?></time>
-                            <span class="badge badge--<?= $log['kind'] === 'change' ? 'maintenance' : 'neutral' ?>"><?= e(t('fluid.' . $log['kind'])) ?></span>
-                            <strong><?= e(format_qty($log['quantity'])) ?> <?= e($log['unit']) ?></strong> <?= e($log['name']) ?>
-                            <?php if ($log['hour_meter'] !== null): ?><span class="muted small">· <?= e(format_number($log['hour_meter'])) ?> h</span><?php endif; ?>
-                        </li>
-                    <?php endforeach; ?>
-                </ul>
-            <?php endif; ?>
-        </section>
-
+    </div>
+    <div data-pane="readings" hidden>
+<div class="grid grid--main-side">
+    <div>
         <section class="card">
             <div class="card__title">
                 <h2><?= e(t('equipment.readings')) ?></h2>
@@ -439,34 +488,55 @@ $openWo = count(array_filter($workOrders, static fn (array $w) => in_array($w['s
                 ]) ?></script>
             <?php endif; ?>
         </section>
-
+    </div>
+    <div>
         <section class="card">
             <div class="card__title">
-                <h2><?= e(t('nav.preventive')) ?></h2>
-                <?php if ($currentUser->can('preventive.manage')): ?>
-                    <a class="btn btn--sm" href="<?= e(url('/preventive/create', ['equipment_id' => $item['id']])) ?>"><i data-lucide="plus"></i><?= e(t('common.add')) ?></a>
+                <h2><?= e(t('equipment.fluids')) ?></h2>
+                <?php if ($currentUser->can('equipment.reading')): ?>
+                    <button type="button" class="btn btn--sm" data-open="#fluid-dialog"><i data-lucide="droplet"></i><?= e(t('equipment.fluid_add')) ?></button>
                 <?php endif; ?>
             </div>
-            <?php if ($plans === []): ?>
-                <p class="empty"><?= e(t('common.none')) ?></p>
+            <?php if ($fluidRates !== []): ?>
+                <ul class="rate-list">
+                    <?php foreach ($fluidRates as $rate): ?>
+                        <li>
+                            <span><strong><?= e($rate['name']) ?></strong><small><?= e(t('equipment.fluid_90', ['qty' => format_qty($rate['quantity']), 'unit' => $rate['unit']])) ?></small></span>
+                            <span class="rate-list__value"><?= $rate['rate'] !== null ? e(format_number($rate['rate'], 1)) . '<small> ' . e($rate['unit']) . '/100 h</small>' : '—' ?></span>
+                        </li>
+                    <?php endforeach; ?>
+                </ul>
+            <?php endif; ?>
+            <?php if ($fluidLogs === []): ?>
+                <p class="empty"><?= e(t('equipment.no_fluid')) ?></p>
             <?php else: ?>
                 <ul class="timeline timeline--dense">
-                    <?php foreach ($plans as $plan): ?>
+                    <?php foreach (array_slice($fluidLogs, 0, 6) as $log): ?>
                         <li>
-                            <strong><?= e($plan['title']) ?></strong><?= $plan['is_active'] ? '' : ' <span class="badge badge--neutral">' . e(t('common.inactive')) . '</span>' ?>
-                            <time><?= e(t('preventive.next_due')) ?> : <?= e(format_date($plan['next_due_date']) ?: '—') ?><?= $plan['next_due_hours'] !== null ? ' · ' . e(format_number($plan['next_due_hours'])) . ' h' : '' ?><?= $plan['next_due_km'] !== null ? ' · ' . e(format_number($plan['next_due_km'])) . ' km' : '' ?></time>
+                            <time><?= e(format_date($log['logged_at'], true)) ?><?= $log['logged_by'] ? ' · ' . e($log['logged_by']) : '' ?></time>
+                            <span class="badge badge--<?= $log['kind'] === 'change' ? 'maintenance' : 'neutral' ?>"><?= e(t('fluid.' . $log['kind'])) ?></span>
+                            <strong><?= e(format_qty($log['quantity'])) ?> <?= e($log['unit']) ?></strong> <?= e($log['name']) ?>
+                            <?php if ($log['hour_meter'] !== null): ?><span class="muted small">· <?= e(format_number($log['hour_meter'])) ?> h</span><?php endif; ?>
                         </li>
                     <?php endforeach; ?>
                 </ul>
             <?php endif; ?>
         </section>
-
+    </div>
+</div>
+    </div>
+    <div data-pane="history" hidden>
+<div class="grid grid--main-side">
+    <div>
+        <?= $view->partial('partials/activity', ['activity' => $activity, 'subject' => $item['code'], 'entity' => 'equipment']) ?>
+    </div>
+    <div>
         <section class="card">
             <div class="card__title"><h2><?= e(t('equipment.status_history')) ?></h2></div>
             <?php if ($history === []): ?>
                 <p class="empty"><?= e(t('common.none')) ?></p>
             <?php else: ?>
-                <ul class="timeline timeline--dense">
+                <ul class="timeline timeline--dense eq-scroll">
                     <?php foreach ($history as $h): ?>
                         <li>
                             <time><?= e(format_date($h['changed_at'], true)) ?><?= $h['changed_by'] ? ' · ' . e($h['changed_by']) : '' ?></time>
@@ -477,6 +547,8 @@ $openWo = count(array_filter($workOrders, static fn (array $w) => in_array($w['s
                 </ul>
             <?php endif; ?>
         </section>
+    </div>
+</div>
     </div>
 </div>
 
@@ -681,3 +753,4 @@ $documentForm = static function (string $action, string $titleText, array $doc, 
     </form>
 </template>
 <?php endif; ?>
+

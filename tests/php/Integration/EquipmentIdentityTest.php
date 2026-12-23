@@ -164,7 +164,7 @@ final class EquipmentIdentityTest extends DatabaseTestCase
         self::assertSame(200, $page->status);
         self::assertStringContainsString('KZ-001', $page->body);
         self::assertStringContainsString('LOC-9', $page->body);
-        self::assertStringContainsString('vital__icon--bad', $page->body, 'Carburant bas signalé');
+        self::assertMatchesRegularExpression('/class="edb-stat edb-stat--bad"[^>]*>\s*<span>' . preg_quote(e(t('fields.fuel_level')), '/') . '</', $page->body, 'Carburant bas signalé');
 
         $site = $this->http($session, 'GET', "/sites/{$this->kamao}");
         self::assertStringContainsString('KAM-ADT-01 · ', $site->body, 'Contrat à échéance listé');

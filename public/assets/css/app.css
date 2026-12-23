@@ -2505,3 +2505,15 @@ form.per-cell--todo { margin: 0; padding: 0; }
 
 /* Liste des engins : cinq filtres sur une ligne. */
 @media (min-width: 900px) { #equipment-filters { flex-wrap: nowrap; } #equipment-filters .field { flex: 0 1 auto; min-width: 0; } #equipment-filters select.input { width: 100%; max-width: 190px; text-overflow: ellipsis; } #equipment-filters .stk-search { flex: 1 1 200px; } }
+
+/* Fiche d'engin : bande de chiffres, onglets, documents en grille. */
+.eq-strip { margin-bottom: var(--space-3); }
+.eq-tabs { margin-bottom: var(--space-3); }
+.eq-docs .doc-list { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); align-items: start; }
+.eq-scroll { max-height: 560px; overflow-y: auto; padding-right: 6px; }
+.eq-docs .doc-list__tools { flex-wrap: wrap; }
+.eq-tabs .chip-btn, .eq-tabs .chip-btn:hover, .eq-tabs .chip-btn:focus { text-decoration: none; }
+.eq-strip > .edb-stat > em { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.eq-panes .grid--main-side > div { min-width: 0; }
+.eq-panes .dl dd { min-width: 0; overflow-wrap: anywhere; }
+.eq-panes .dl .badge { white-space: normal; }
