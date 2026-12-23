@@ -2502,3 +2502,6 @@ form.per-cell--todo { margin: 0; padding: 0; }
 .cons-bars > li.is-open { cursor: pointer; border-radius: var(--radius); padding-top: 4px; }
 .cons-bars > li.is-open:hover, .cons-bars > li.is-open:focus-visible { background: var(--surface-alt); }
 .cons-bars > li.is-open:hover .cons-bars__bar > i { filter: brightness(1.15); }
+
+/* Liste des engins : cinq filtres sur une ligne. */
+@media (min-width: 900px) { #equipment-filters { flex-wrap: nowrap; } #equipment-filters .field { flex: 0 1 auto; min-width: 0; } #equipment-filters select.input { width: 100%; max-width: 190px; text-overflow: ellipsis; } #equipment-filters .stk-search { flex: 1 1 200px; } }

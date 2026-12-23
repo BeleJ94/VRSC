@@ -1940,20 +1940,20 @@
   });
 
   // ---------------------------------------------------------------- Journal des mouvements : chiffres recalculés quand les filtres changent
-  $('[data-journal-summary]').each(function () {
+  $('[data-journal-summary], [data-live-summary]').each(function () {
     var box = this;
-    var $form = $('form[data-filters-for="stock_journal"]');
+    var $form = $('form[data-filters-for="' + (box.getAttribute('data-summary-for') || 'stock_journal') + '"]');
     var pending = null;
     function refresh() {
       var params = {};
       $form.find('[data-filter]').each(function () { if (this.value !== '') params[this.name] = this.value; });
       if (window.history && history.replaceState) history.replaceState(null, '', window.location.pathname + ($.param(params) ? '?' + $.param(params) : ''));
-      box.querySelectorAll('[data-set-filter]').forEach(function (el) { el.setAttribute('aria-pressed', el.dataset.value === (params.direction || '') ? 'true' : 'false'); });
+      box.querySelectorAll('[data-set-filter]').forEach(function (el) { el.setAttribute('aria-pressed', el.dataset.value !== '' && el.dataset.value === (params[el.dataset.setFilter] || '') ? 'true' : 'false'); });
       if (pending) pending.abort();
       box.classList.add('is-loading');
-      pending = $.getJSON(box.getAttribute('data-journal-summary'), params).done(function (res) {
+      pending = $.getJSON(box.getAttribute('data-journal-summary') || box.getAttribute('data-live-summary'), params).done(function (res) {
         (res.tiles || []).forEach(function (tile) {
-          var el = box.querySelector('[data-journal-tile="' + tile.key + '"]');
+          var el = box.querySelector('[data-journal-tile="' + tile.key + '"], [data-tile="' + tile.key + '"]');
           if (!el) return;
           el.className = 'edb-stat' + (tile.tone ? ' edb-stat--' + tile.tone : '');
           el.disabled = tile.tone === 'off';

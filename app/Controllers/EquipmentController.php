@@ -67,8 +67,38 @@ final class EquipmentController extends Controller
             'categories' => $this->equipment->categories(),
             'statuses' => EquipmentStatus::cases(),
             'projects' => $this->equipment->projects(),
-            'filters' => ['site_id' => $this->siteFilter($request), 'status' => $request->string('status'), 'incomplete' => $request->string('incomplete') === '1'],
+            'filters' => ['site_id' => $this->siteFilter($request), 'status' => (string) $request->string('status'), 'incomplete' => $request->string('incomplete') === '1',
+                'category_id' => $request->int('category_id'), 'project_id' => $request->int('project_id')],
+            'tiles' => self::tiles($this->equipment->summary($this->summaryFilters($request))),
         ]);
+    }
+
+    /** Bande de chiffres du parc, recalculée quand le site, la catégorie ou le projet change. */
+    public function summary(Request $request): Response
+    {
+        return $this->json(['tiles' => self::tiles($this->equipment->summary($this->summaryFilters($request)))]);
+    }
+
+    private function summaryFilters(Request $request): array
+    {
+        return ['site_id' => $this->siteFilter($request), 'category_id' => $request->int('category_id'), 'project_id' => $request->int('project_id')];
+    }
+
+    /** @return list<array{key: string, label: string, value: string, hint: string, tone: string, filter: string, filter_value: string}> */
+    private static function tiles(array $s): array
+    {
+        $tile = static fn (string $key, string $label, int $n, string $tone, string $hint = '', string $filter = 'status', ?string $value = null): array
+            => ['key' => $key, 'label' => $label, 'value' => $n > 0 ? format_number($n) : '—', 'hint' => $n > 0 ? $hint : '', 'tone' => $n > 0 ? $tone : 'off', 'filter' => $filter, 'filter_value' => $value ?? $key];
+        $active = $s['total'] - $s['retired'];
+
+        return [
+            $tile('fleet', t('equipment.kpi_fleet'), $s['total'], '', $s['retired'] > 0 ? t('equipment.kpi_retired', ['n' => $s['retired']]) : t('equipment.categories_n', ['n' => $s['categories']]), 'status', ''),
+            $tile('available', t('status.available'), $s['available'], '', $active > 0 ? t('equipment.kpi_rate', ['pct' => (int) round($s['available'] / $active * 100)]) : ''),
+            $tile('breakdown', t('status.breakdown'), $s['breakdown'], 'bad'),
+            $tile('maintenance', t('status.maintenance'), $s['maintenance'], ''),
+            $tile('waiting_part', t('status.waiting_part'), $s['waiting_part'], 'warn'),
+            $tile('incomplete', t('equipment.kpi_incomplete'), $s['incomplete'], 'warn', '', 'incomplete', '1'),
+        ];
     }
 
     public function data(Request $request): Response

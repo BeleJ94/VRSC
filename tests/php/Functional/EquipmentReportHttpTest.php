@@ -41,4 +41,30 @@ final class EquipmentReportHttpTest extends DatabaseTestCase
         $other = Session::memory(['auth_user_id' => $this->createUser('manager', [$this->createSite('LUB')])]);
         self::assertSame(404, $this->http($other, 'GET', "/equipment/$equipment/report", [], ['accept' => 'application/json'])->status);
     }
+
+    public function testFleetListShowsFiguresRecomputedWithFilters(): void
+    {
+        $kol = $this->createSite('KOL');
+        $lik = $this->createSite('LIK');
+        $this->createEquipment($kol, 'ADT-01');
+        $this->createEquipment($kol, 'ADT-02', 'breakdown');
+        $this->createEquipment($lik, 'PEL-01', 'out_of_service');
+        $admin = Session::memory(['auth_user_id' => $this->createUser('admin')]);
+
+        $page = $this->http($admin, 'GET', '/equipment?status=breakdown')->body;
+        foreach (['data-live-summary', 'data-summary-for="equipment"', 'data-tile="breakdown" data-set-filter="status" data-value="breakdown" aria-pressed="true"',
+            'data-tile="incomplete" data-set-filter="incomplete" data-value="1"', 'data-search-input="#eq-search"', 'data-tile="maintenance" data-set-filter="status" data-value="maintenance" aria-pressed="false" disabled'] as $needle) {
+            self::assertStringContainsString($needle, $page, $needle);
+        }
+        $json = ['accept' => 'application/json', 'x-requested-with' => 'XMLHttpRequest'];
+        $tiles = array_column(json_decode($this->http($admin, 'GET', '/equipment/summary', [], $json)->body, true)['tiles'], null, 'key');
+        self::assertSame(['fleet', 'available', 'breakdown', 'maintenance', 'waiting_part', 'incomplete'], array_keys($tiles));
+        self::assertSame(['3', t('equipment.kpi_retired', ['n' => 1]), '1', t('equipment.kpi_rate', ['pct' => 50]), '1', 'bad', '—', 'off'],
+            [$tiles['fleet']['value'], $tiles['fleet']['hint'], $tiles['available']['value'], $tiles['available']['hint'], $tiles['breakdown']['value'], $tiles['breakdown']['tone'], $tiles['maintenance']['value'], $tiles['maintenance']['tone']]);
+        $likTiles = array_column(json_decode($this->http($admin, 'GET', '/equipment/summary?site_id=' . $lik, [], $json)->body, true)['tiles'], null, 'key');
+        self::assertSame(['1', '—'], [$likTiles['fleet']['value'], $likTiles['available']['value']]);
+        // Périmètre : un responsable de Likasi ne compte que son site.
+        $manager = Session::memory(['auth_user_id' => $this->createUser('manager', [$lik])]);
+        self::assertSame('1', json_decode($this->http($manager, 'GET', '/equipment/summary', [], $json)->body, true)['tiles'][0]['value']);
+    }
 }

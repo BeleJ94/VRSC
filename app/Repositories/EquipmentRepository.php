@@ -78,8 +78,36 @@ final class EquipmentRepository extends Repository
         );
     }
 
-    public function find(int $id): ?array
+    /**
+     * Chiffres du parc pour un site, une catégorie ou un projet : effectif, répartition par état, fiches incomplètes.
+     *
+     * @return array{total: int, categories: int, available: int, breakdown: int, maintenance: int, waiting_part: int, retired: int, incomplete: int}
+     */
+    public function summary(array $filters): array
     {
+        [$scopeSql, $params] = $this->scope->clause('e.site_id');
+        $where = [$scopeSql, 'e.is_archived = 0'];
+        foreach (['site_id' => 'e.site_id', 'category_id' => 'e.category_id', 'project_id' => 'e.project_id'] as $key => $column) {
+            if (!empty($filters[$key])) {
+                $where[] = "$column = :s_$key";
+                $params["s_$key"] = (int) $filters[$key];
+            }
+        }
+        $row = $this->db->fetchOne(
+            "SELECT COUNT(*) AS total, COUNT(DISTINCT e.category_id) AS categories,
+                    COALESCE(SUM(e.status = 'available'), 0) AS available, COALESCE(SUM(e.status = 'breakdown'), 0) AS breakdown,
+                    COALESCE(SUM(e.status = 'maintenance'), 0) AS maintenance, COALESCE(SUM(e.status = 'waiting_part'), 0) AS waiting_part,
+                    COALESCE(SUM(e.status IN ('out_of_service', 'immobilized')), 0) AS retired,
+                    COALESCE(SUM(" . \App\Domain\EquipmentInfo::missingSql('e') . '), 0) AS incomplete
+               FROM equipment e
+              WHERE ' . implode(' AND ', $where),
+            $params
+        ) ?? [];
+
+        return array_map('intval', $row + ['total' => 0, 'categories' => 0, 'available' => 0, 'breakdown' => 0, 'maintenance' => 0, 'waiting_part' => 0, 'retired' => 0, 'incomplete' => 0]);
+    }
+
+    public function find(int $id): ?array    {
         [$scopeSql, $params] = $this->scope->clause('e.site_id');
 
         return $this->db->fetchOne(

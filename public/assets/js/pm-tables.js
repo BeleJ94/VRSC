@@ -26,15 +26,15 @@
       equipment: {
         order: [[0, 'asc']],
         columns: [
-          { data: 'code', title: t('fields.code'), html: function (r) { return '<strong>' + esc(r.code) + '</strong>'; } },
+          { data: 'code', title: t('fields.code'), className: 'nowrap', html: function (r) { return '<strong>' + esc(r.code) + '</strong>'; } },
           { data: 'name', title: t('fields.name'), html: function (r) {
             var sub = [r.brand, r.model].filter(Boolean).join(' ');
-            return esc(r.name) + (sub ? '<br><span class="muted">' + esc(sub) + '</span>' : '')
-              + (Number(r.incomplete) ? ' <span class="badge badge--waiting_part">' + esc(t('js.equipment.incomplete')) + '</span>' : '');
+            return '<span class="nowrap">' + esc(r.name) + (sub ? ' <span class="muted small">' + esc(sub) + '</span>' : '')
+              + (Number(r.incomplete) ? ' <span class="tr-late small" title="' + esc(t('js.equipment.incomplete')) + '">●</span>' : '') + '</span>';
           }, text: function (r) { return r.name; } },
           { data: 'category', title: t('fields.category_id') },
           { data: 'site', title: t('fields.site_id'), html: function (r) {
-            return esc(r.site) + (r.project_code ? '<br><span class="muted">' + esc(r.project_code) + '</span>' : '');
+            return '<span class="nowrap">' + esc(r.site) + (r.project_code ? ' <span class="muted small">' + esc(r.project_code) + '</span>' : '') + '</span>';
           }, text: function (r) { return [r.site, r.project_code].filter(Boolean).join(' – '); } },
           { data: 'status', title: t('fields.status'),
             html: function (r) { return Core.badge('status', r.status, t); },

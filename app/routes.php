@@ -56,6 +56,7 @@ return static function (Router $r): void {
     $r->get('/equipment', [EquipmentController::class, 'index'], ['permission' => 'equipment.view']);
     $r->get('/equipment/data', [EquipmentController::class, 'data'], ['permission' => 'equipment.view']);
     $r->get('/equipment/search', [EquipmentController::class, 'search'], ['permission' => 'equipment.view']);
+    $r->get('/equipment/summary', [EquipmentController::class, 'summary'], ['permission' => 'equipment.view']);
     $r->get('/equipment/create', [EquipmentController::class, 'create'], ['permission' => 'equipment.manage']);
     $r->post('/equipment', [EquipmentController::class, 'store'], ['permission' => 'equipment.manage']);
     $r->get('/equipment/{id}', [EquipmentController::class, 'show'], ['permission' => 'equipment.view']);
