@@ -3153,4 +3153,5 @@ Grease the joints',
     'stock.c_legend' => 'Change on the previous month: rise in red, fall in green. The current month is not compared.',
     'stock.c_reading' => 'Reading',
     'stock.c_period' => 'Period',
+    'stock.c_issues' => 'Issues',
 ];

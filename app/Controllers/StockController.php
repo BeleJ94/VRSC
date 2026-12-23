@@ -193,6 +193,7 @@ final class StockController extends Controller
             'siteId' => $siteId,
             'sites' => $this->sites->listActive(),
             'consumption' => $this->analysis->consumption($group, 6, $siteId),
+            'parts' => $this->analysis->consumptionParts($group, 6, $siteId),
         ]);
     }
 

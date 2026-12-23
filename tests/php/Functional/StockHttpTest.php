@@ -139,7 +139,7 @@ final class StockHttpTest extends DatabaseTestCase
             );
         }
         $cons = $this->http($session, 'GET', '/stock/consumption?group=site')->body;
-        foreach (['id="cons-table"', 'class="cons-bars"', 'data-top="1" data-spike="1"', 'cons-trend--up is-strong">▲ 300 %', 'data-sheet-export="pdf" data-sheet-source="cons-sheet"', '"trend"', '"footer":[', e(format_money(50)), 'Site KOLWEZI', 'data-report-rows="spike=1"', 'group=equipment'] as $needle) {
+        foreach (['id="cons-table"', 'class="cons-bars"', 'class="row-peek" tabindex="0" data-report="cons-row-0" data-top="1" data-spike="1"', 'id="cons-row-0"', '"FLT-100"', 'data-report="cons-month-' . date('Y-m', (int) strtotime('first day of -1 month')) . '"', 'cons-trend--up is-strong">▲ 300 %', 'data-sheet-export="pdf" data-sheet-source="cons-sheet"', '"trend"', '"footer":[', e(format_money(50)), 'Site KOLWEZI', 'data-report-rows="spike=1"', 'group=equipment'] as $needle) {
             self::assertStringContainsString($needle, $cons, $needle);
         }
         self::assertStringNotContainsString('▼ 100 %', $cons, 'mois en cours non comparé');

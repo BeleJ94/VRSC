@@ -88,4 +88,47 @@ final class StockAnalysisRepository extends Repository
 
         return ['months' => $list, 'rows' => $out];
     }
+
+    /**
+     * Détail d'un poste de consommation : articles sortis sur la même fenêtre, par libellé de regroupement.
+     *
+     * @return array<string, list<array{reference: string, name: string, unit: string, moves: int, quantity: float, amount: float}>>
+     */
+    public function consumptionParts(string $group, int $months = 6, ?int $siteId = null): array
+    {
+        $group = in_array($group, self::GROUPS, true) ? $group : 'part_type';
+        [$scopeSql, $params] = $this->scope->clause('m.site_id');
+        $params['start'] = date('Y-m-01', (int) strtotime('first day of -' . ($months - 1) . ' months'));
+        $siteSql = '';
+        if ($siteId !== null) {
+            $siteSql = ' AND m.site_id = :site';
+            $params['site'] = $siteId;
+        }
+        $label = match ($group) {
+            'project' => "COALESCE(CONCAT(pj.code, ' – ', pj.name), '')",
+            'site' => 's.name',
+            'equipment' => "COALESCE(CONCAT(e.code, ' – ', e.name), '')",
+            default => 'p.part_type',
+        };
+        $rows = $this->db->fetchAll(
+            "SELECT $label AS label, p.reference, p.name, p.unit, COUNT(*) AS moves, SUM(-m.delta) AS quantity,
+                    SUM(-COALESCE(m.value, m.delta * COALESCE(m.unit_cost, 0))) AS amount
+               FROM stock_movements m
+               JOIN parts p ON p.id = m.part_id
+               JOIN sites s ON s.id = m.site_id
+               LEFT JOIN projects pj ON pj.id = m.project_id
+               LEFT JOIN equipment e ON e.id = m.equipment_id
+              WHERE m.type = 'out' AND m.moved_on >= :start AND $scopeSql$siteSql
+              GROUP BY label, p.id
+              ORDER BY amount DESC",
+            $params
+        );
+        $out = [];
+        foreach ($rows as $row) {
+            $out[(string) $row['label']][] = ['reference' => (string) $row['reference'], 'name' => (string) $row['name'], 'unit' => (string) $row['unit'],
+                'moves' => (int) $row['moves'], 'quantity' => (float) $row['quantity'], 'amount' => round((float) $row['amount'], 2)];
+        }
+
+        return $out;
+    }
 }

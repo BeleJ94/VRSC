@@ -1048,7 +1048,8 @@
     $root.on('click', '[data-drill-close]', closeDrill);
   }
   window.PM.report = openReport;
-  $(document).on('click', '[data-report]', function (e) {
+  $(document).on('click keydown', '[data-report]', function (e) {
+    if (e.type === 'keydown' && (e.target !== this || (e.key !== 'Enter' && e.key !== ' '))) return;
     e.preventDefault();
     var id = this.getAttribute('data-report');
     openReport($.extend({ id: id }, readJson(id)), this);

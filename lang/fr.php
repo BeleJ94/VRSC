@@ -3173,4 +3173,5 @@ Graisser les articulations',
     'stock.c_legend' => 'Variation par rapport au mois précédent : hausse en rouge, baisse en vert. Le mois en cours n\'est pas comparé.',
     'stock.c_reading' => 'Lecture',
     'stock.c_period' => 'Période',
+    'stock.c_issues' => 'Sorties',
 ];

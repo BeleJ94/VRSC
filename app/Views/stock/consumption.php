@@ -1,5 +1,5 @@
 <?php
-/** Consommation mensuelle comparée. @var string $group  @var int|null $siteId  @var array $sites  @var array $consumption {months, rows} */
+/** Consommation mensuelle comparée. @var string $group  @var int|null $siteId  @var array $sites  @var array $consumption {months, rows}  @var array $parts articles sortis par libellé */
 $groupLabels = ['part_type' => t('stock.group.part_type'), 'project' => t('stock.group.project'), 'site' => t('stock.group.site'), 'equipment' => t('stock.group.equipment')];
 $labelOf = static fn (string $l): string => $l === '' ? t('stock.unassigned') : ($group === 'part_type' ? t('part_type.' . $l) : $l);
 $monthLabel = static fn (string $m): string => substr($m, 5, 2) . '/' . substr($m, 0, 4);
@@ -62,6 +62,30 @@ $tiles = [
     ['label' => t('stock.c_top'), 'value' => $top !== null ? $labelOf($top['label']) : '', 'hint' => $top !== null ? t('stock.c_share', ['pct' => (int) round($top['total'] / max($grand, 0.01) * 100)]) : '', 'tone' => $top !== null ? 'text' : 'off', 'rows' => 'top=1', 'icon' => 'trophy'],
     ['label' => t('stock.c_spikes'), 'value' => (string) $spikes, 'hint' => '', 'tone' => $spikes > 0 ? 'bad' : 'off', 'rows' => 'spike=1', 'icon' => 'trending-up'],
 ];
+
+// Détail au clic (fenêtre avec export) : une ligne → ses articles ; une barre → les postes du mois.
+$journal = static fn (string $from, ?string $to = null): string => url('/stock/journal?' . http_build_query(array_filter(['type' => 'out', 'from' => $from, 'to' => $to, 'site_id' => $siteId], static fn ($v): bool => $v !== null)));
+$sign = static fn (?float $t): string => $t === null ? '' : ((int) round($t * 100) === 0 ? '= 0 %' : ($t > 0 ? '▲ ' : '▼ ') . abs((int) round($t * 100)) . ' %');
+$reports = [];
+foreach ($rows as $i => $r) {
+    $list = $parts[$r['label']] ?? [];
+    $reports['cons-row-' . $i] = ['title' => $labelOf($r['label']), 'subtitle' => t('stock.consumption') . ' · ' . $monthLabel($months[0]) . ' – ' . $monthLabel($current), 'icon' => 'package',
+        'headers' => [t('fields.reference'), t('fields.name'), t('stock.c_issues'), t('fields.quantity'), t('fields.unit'), t('js.drill.value'), t('parts.share')],
+        'types' => ['text', 'text', 'num', 'num', 'text', 'money', 'text'],
+        'rows' => array_map(static fn (array $p): array => [$p['reference'], $p['name'], $p['moves'], $p['quantity'], $p['unit'], $p['amount'], (int) round($p['amount'] / max($r['total'], 0.01) * 100) . ' %'], $list),
+        'page' => $journal($months[0] . '-01')];
+}
+foreach ($months as $m) {
+    $reports['cons-month-' . $m] = ['title' => t('stock.consumption') . ' ' . $monthLabel($m), 'subtitle' => $groupLabels[$group] . ' · ' . $siteName, 'icon' => 'calendar',
+        'headers' => [$groupLabels[$group], t('js.drill.value'), t('parts.share'), t('stock.c_var')],
+        'types' => ['text', 'money', 'text', 'text'],
+        'rows' => array_values(array_map(
+            static fn (array $r): array => [$labelOf($r['label']), $r['values'][$m], (int) round($r['values'][$m] / max($monthTotals[$m], 0.01) * 100) . ' %', $sign($r['trends'][$m] ?? null)],
+            array_filter($rows, static fn (array $r): bool => $r['values'][$m] > 0)
+        )),
+        'page' => $journal($m . '-01', date('Y-m-t', (int) strtotime($m . '-01')))];
+    usort($reports['cons-month-' . $m]['rows'], static fn (array $a, array $b): int => $b[1] <=> $a[1]);
+}
 
 // Fiche PDF / Excel : mêmes chiffres, une colonne « Var. » après chaque mois (nombre au format pourcentage).
 $headers = [$groupLabels[$group]];
@@ -172,7 +196,7 @@ $sheet = [
     <?php if ($rows === []): ?><p class="empty"><?= e(t('common.none')) ?></p><?php else: ?>
     <ol class="cons-bars" aria-label="<?= e(t('stock.c_monthly')) ?>">
         <?php foreach ($monthTotals as $m => $v): ?>
-            <li<?= $m === $current ? ' class="is-current"' : '' ?>>
+            <li class="<?= $m === $current ? 'is-current' : '' ?><?= $v > 0 ? ' is-open' : '' ?>"<?= $v > 0 ? ' role="button" tabindex="0" data-report="cons-month-' . e($m) . '" title="' . e(t('js.drill.detail')) . '"' : '' ?>>
                 <b title="<?= e(format_money($v)) ?>"><?= $v > 0 ? e(format_number($v, 0) . ' ' . currency_symbol()) : '—' ?></b>
                 <?= $mark($totalTrends[$m] ?? null) ?>
                 <span class="cons-bars__bar"><i style="height: <?= e((int) round($v / max($monthMax, 0.01) * 100)) ?>%"></i></span>
@@ -191,7 +215,7 @@ $sheet = [
             <tbody>
             <?php foreach ($rows as $i => $r): ?>
                 <?php $share = (int) round($r['total'] / max($grand, 0.01) * 100); ?>
-                <tr data-top="<?= $i === 0 ? '1' : '0' ?>" data-spike="<?= $r['spike'] ? '1' : '0' ?>">
+                <tr class="row-peek" tabindex="0" data-report="cons-row-<?= e($i) ?>" data-top="<?= $i === 0 ? '1' : '0' ?>" data-spike="<?= $r['spike'] ? '1' : '0' ?>">
                     <td class="nowrap"><?= e($labelOf($r['label'])) ?></td>
                     <?php foreach ($r['values'] as $m => $v): ?>
                         <td class="num nowrap"<?= $v > 0 ? ' style="background: rgba(31, 78, 121, ' . e(number_format($v / max($cellMax, 0.01) * 0.14, 3, '.', '')) . ')"' : '' ?>><?= $v != 0 ? e(format_money($v)) : '<span class="muted">—</span>' ?><?= array_key_exists($m, $r['trends']) ? ' ' . $mark($r['trends'][$m]) : '' ?></td>
@@ -210,5 +234,6 @@ $sheet = [
         </table>
     </div>
     <p class="hint small"><?= e(t('stock.consumption_hint')) ?></p>
+    <?php foreach ($reports as $id => $rep): ?><script type="application/json" id="<?= e($id) ?>"><?= json_for_html($rep) ?></script><?php endforeach; ?>
     <?php endif; ?>
 </section>

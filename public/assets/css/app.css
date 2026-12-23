@@ -2499,3 +2499,6 @@ form.per-cell--todo { margin: 0; padding: 0; }
 .cons-trend.is-strong { padding: 1px 5px; border-radius: 999px; background: #FEF3F2; }
 .cons-bars .cons-trend { min-width: 0; min-height: 1em; }
 .cons-table tfoot .cons-trend { text-transform: none; }
+.cons-bars > li.is-open { cursor: pointer; border-radius: var(--radius); padding-top: 4px; }
+.cons-bars > li.is-open:hover, .cons-bars > li.is-open:focus-visible { background: var(--surface-alt); }
+.cons-bars > li.is-open:hover .cons-bars__bar > i { filter: brightness(1.15); }
