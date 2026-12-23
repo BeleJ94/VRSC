@@ -2517,3 +2517,10 @@ form.per-cell--todo { margin: 0; padding: 0; }
 .eq-panes .grid--main-side > div { min-width: 0; }
 .eq-panes .dl dd { min-width: 0; overflow-wrap: anywhere; }
 .eq-panes .dl .badge { white-space: normal; }
+.eq-strip > .edb-stat > span { display: flex; align-items: center; gap: 6px; }
+.eq-strip > .edb-stat > span > [data-lucide] { flex: 0 0 auto; width: 14px; height: 14px; color: var(--accent); }
+.eq-strip > .edb-stat--bad > span > [data-lucide] { color: var(--st-breakdown); }
+.eq-strip > .edb-stat--off > span > [data-lucide] { color: var(--text-muted); }
+.eq-tabs .chip-btn { display: inline-flex; align-items: center; gap: 6px; }
+.eq-tabs .chip-btn > [data-lucide] { width: 14px; height: 14px; }
+.eq-panes .card__title h2 > [data-lucide] { flex: 0 0 auto; width: 18px; height: 18px; padding: 5px; box-sizing: content-box; border-radius: 8px; background: var(--surface-alt); color: var(--accent); }

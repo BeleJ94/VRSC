@@ -116,23 +116,23 @@ $eqReports = [
         'rows' => array_map(static fn (array $p): array => [$p['title'], $planDue($p), $p['is_active'] ? t('equipment.plan_active') : t('common.inactive')], $plans)],
 ];
 $eqTiles = [
-    ['label' => t($isKm ? 'fields.odometer_km' : 'fields.hour_meter'), 'value' => $meter !== null ? format_number($meter) . ($isKm ? ' km' : ' h') : '', 'tone' => '',
+    ['icon' => $isKm ? 'route' : 'timer', 'label' => t($isKm ? 'fields.odometer_km' : 'fields.hour_meter'), 'value' => $meter !== null ? format_number($meter) . ($isKm ? ' km' : ' h') : '', 'tone' => '',
         'hint' => $item['meter_updated_at'] ? t('equipment.kpi_last', ['date' => format_date($item['meter_updated_at'])]) : '', 'open' => $readings !== [] ? ' data-report="eq-rep-readings"' : ''],
-    ['label' => t('fields.fuel_level'), 'value' => $fuelText, 'tone' => $fuelClass === 'bad' ? 'bad' : ($fuelClass === 'warn' ? 'warn' : ''),
+    ['icon' => 'fuel', 'label' => t('fields.fuel_level'), 'value' => $fuelText, 'tone' => $fuelClass === 'bad' ? 'bad' : ($fuelClass === 'warn' ? 'warn' : ''),
         'hint' => $fuelGauge && $fuelGauge['name'] ? $fuelGauge['name'] : '', 'open' => $readings !== [] ? ' data-report="eq-rep-readings"' : ''],
-    ['label' => t('ownership.' . $item['ownership']), 'value' => $contractText, 'tone' => 'text' . ($daysLeft !== null && $daysLeft < 0 ? ' edb-stat--bad' : ''),
+    ['icon' => 'file-signature', 'label' => t('ownership.' . $item['ownership']), 'value' => $contractText, 'tone' => 'text' . ($daysLeft !== null && $daysLeft < 0 ? ' edb-stat--bad' : ''),
         'hint' => (string) ($item['contract_ref'] ?? ''), 'open' => ' data-report="eq-rep-contract"'],
-    ['label' => t('js.open_wo'), 'value' => $openWo > 0 ? (string) $openWo : '', 'tone' => 'bad', 'hint' => '', 'open' => ' data-report-table="#eq-wo" data-report-rows="open=1" data-report-title="' . e(t('js.open_wo')) . '" data-report-icon="wrench"'],
-    ['label' => t('documents.title'), 'value' => $docRequired > 0 ? $docOk . ' / ' . $docRequired : '', 'tone' => $docIssues > 0 ? 'bad' : ($docOk < $docRequired ? 'warn' : ''),
+    ['icon' => 'wrench', 'label' => t('js.open_wo'), 'value' => $openWo > 0 ? (string) $openWo : '', 'tone' => 'bad', 'hint' => '', 'open' => ' data-report-table="#eq-wo" data-report-rows="open=1" data-report-title="' . e(t('js.open_wo')) . '" data-report-icon="wrench"'],
+    ['icon' => 'file-badge', 'label' => t('documents.title'), 'value' => $docRequired > 0 ? $docOk . ' / ' . $docRequired : '', 'tone' => $docIssues > 0 ? 'bad' : ($docOk < $docRequired ? 'warn' : ''),
         'hint' => $docIssues > 0 ? t('equipment.kpi_docs_issue', ['n' => $docIssues]) : t('equipment.kpi_docs'), 'open' => ' data-report="eq-rep-docs"'],
-    ['label' => t('nav.preventive'), 'value' => $nextPlan !== null ? (explode(' · ', $planDue($nextPlan))[0] ?: '—') : '', 'tone' => '', 'hint' => $nextPlan !== null ? $nextPlan['title'] : '', 'open' => ' data-report="eq-rep-plans"'],
+    ['icon' => 'calendar-clock', 'label' => t('nav.preventive'), 'value' => $nextPlan !== null ? (explode(' · ', $planDue($nextPlan))[0] ?: '—') : '', 'tone' => '', 'hint' => $nextPlan !== null ? $nextPlan['title'] : '', 'open' => ' data-report="eq-rep-plans"'],
 ];
 ?>
 <div class="risk-strip stk-strip eq-strip">
     <?php foreach ($eqTiles as $tile): ?>
         <?php $off = $tile['value'] === '' || $tile['value'] === '—'; ?>
         <button type="button" class="edb-stat<?= $off ? ' edb-stat--off' : ($tile['tone'] !== '' ? ' edb-stat--' . e($tile['tone']) : '') ?>"<?= $off ? ' disabled' : $tile['open'] ?>>
-            <span><?= e($tile['label']) ?></span>
+            <span><i data-lucide="<?= e($tile['icon']) ?>"></i><?= e($tile['label']) ?></span>
             <strong title="<?= e($tile['value']) ?>"><?= $off ? '—' : e($tile['value']) ?></strong>
             <em<?= $tile['hint'] === '' || $off ? ' hidden' : '' ?>><?= e($tile['hint']) ?></em>
         </button>
@@ -144,7 +144,7 @@ $eqTiles = [
         <?php if ($release !== null && ($release['status'] === 'pending' || ($release['status'] === 'rejected' && $item['status'] === 'breakdown'))): ?>
         <section class="card" id="release">
             <div class="card__title">
-                <h2><?= e(t('release.title')) ?> · <span class="mono"><?= e($release['reference']) ?></span></h2>
+                <h2><i data-lucide="shield-check"></i><?= e(t('release.title')) ?> · <span class="mono"><?= e($release['reference']) ?></span></h2>
                 <span class="badge badge--<?= $release['status'] === 'pending' ? 'pending_release' : 'breakdown' ?>"><?= e($release['status'] === 'pending' ? t('release.pending') : t('release.rejected')) ?></span>
             </div>
             <p><?= e($release['status'] === 'pending' ? t('release.pending_hint') : t('release.rejected_hint')) ?></p>
@@ -159,17 +159,17 @@ $eqTiles = [
 <?php
 $docCount = count($documents);
 $eqTabs = [
-    'overview' => [t('report_eq.summary'), null],
-    'maintenance' => [t('equipment.tab_maintenance'), count($workOrders)],
-    'documents' => [t('documents.title'), $docCount],
-    'readings' => [t('equipment.tab_readings'), count($readings)],
-    'history' => [t('equipment.tab_history'), count($history)],
+    'overview' => [t('report_eq.summary'), null, 'layout-dashboard'],
+    'maintenance' => [t('equipment.tab_maintenance'), count($workOrders), 'wrench'],
+    'documents' => [t('documents.title'), $docCount, 'file-badge'],
+    'readings' => [t('equipment.tab_readings'), count($readings), 'gauge'],
+    'history' => [t('equipment.tab_history'), count($history), 'history'],
 ];
 ?>
 <div class="eq-panes" data-panes>
     <nav class="chips eq-tabs" aria-label="<?= e($item['code']) ?>">
-        <?php foreach ($eqTabs as $key => [$label, $n]): ?>
-            <a class="chip-btn" data-value="<?= e($key) ?>" href="#<?= e($key) ?>" aria-pressed="<?= $key === 'overview' ? 'true' : 'false' ?>"><?= e($label) ?><?php if ($n !== null): ?> <b><?= e($n) ?></b><?php endif; ?></a>
+        <?php foreach ($eqTabs as $key => [$label, $n, $tabIcon]): ?>
+            <a class="chip-btn" data-value="<?= e($key) ?>" href="#<?= e($key) ?>" aria-pressed="<?= $key === 'overview' ? 'true' : 'false' ?>"><i data-lucide="<?= e($tabIcon) ?>"></i><?= e($label) ?><?php if ($n !== null): ?> <b><?= e($n) ?></b><?php endif; ?></a>
         <?php endforeach; ?>
     </nav>
     <div data-pane="overview">
@@ -189,7 +189,7 @@ $eqTabs = [
         $fuelReference = $item['fuel_reference'] ?? $item['model_fuel_reference'];
         ?>
         <section class="card">
-            <div class="card__title"><h2><?= e(t('equipment.details')) ?></h2></div>
+            <div class="card__title"><h2><i data-lucide="clipboard-list"></i><?= e(t('equipment.details')) ?></h2></div>
             <dl class="dl dl--2col">
                 <dt><?= e(t('fields.brand_id')) ?> / <?= e(t('fields.model_id')) ?></dt><dd><?= e(trim(($item['brand'] ?? '') . ' ' . ($item['model'] ?? '')) ?: '—') ?></dd>
                 <dt><?= e(t('fields.category_id')) ?></dt><dd><?= e($item['category'] ?? '—') ?></dd>
@@ -220,7 +220,7 @@ $eqTabs = [
     <div>
         <section class="card">
             <div class="card__title">
-                <h2><?= e(t('equipment.crew')) ?></h2>
+                <h2><i data-lucide="users"></i><?= e(t('equipment.crew')) ?></h2>
                 <?php if ($currentUser->can('equipment.assign')): ?>
                     <button type="button" class="btn btn--sm" data-open="#assign-dialog"><i data-lucide="user-plus"></i><?= e(t('equipment.assign')) ?></button>
                 <?php endif; ?>
@@ -257,7 +257,7 @@ $eqTabs = [
 
         <section class="card">
             <div class="card__title">
-                <h2><?= e(t('equipment.photos')) ?> <span class="muted small"><?= e(count($photos)) ?></span></h2>
+                <h2><i data-lucide="camera"></i><?= e(t('equipment.photos')) ?> <span class="muted small"><?= e(count($photos)) ?></span></h2>
                 <?php if ($currentUser->can('equipment.photo')): ?>
                     <label class="btn btn--sm" data-photo-upload data-url="<?= e(url($eqUrl . '/photos')) ?>">
                         <i data-lucide="camera"></i><?= e(t('equipment.add_photo')) ?>
@@ -307,7 +307,7 @@ $eqTabs = [
     <div>
         <section class="card">
             <div class="card__title">
-                <h2><?= e(t('equipment.work_orders')) ?></h2>
+                <h2><i data-lucide="wrench"></i><?= e(t('equipment.work_orders')) ?></h2>
                 <a href="<?= e(url('/work-orders', ['equipment_id' => $item['id'], 'status' => 'all'])) ?>"><?= e(t('common.see_all')) ?></a>
             </div>
             <?php if ($workOrders === []): ?>
@@ -333,7 +333,7 @@ $eqTabs = [
     <div>
         <section class="card">
             <div class="card__title">
-                <h2><?= e(t('nav.preventive')) ?></h2>
+                <h2><i data-lucide="calendar-clock"></i><?= e(t('nav.preventive')) ?></h2>
                 <?php if ($currentUser->can('preventive.manage')): ?>
                     <a class="btn btn--sm" href="<?= e(url('/preventive/create', ['equipment_id' => $item['id']])) ?>"><i data-lucide="plus"></i><?= e(t('common.add')) ?></a>
                 <?php endif; ?>
@@ -354,7 +354,7 @@ $eqTabs = [
 
         <section class="card">
             <div class="card__title">
-                <h2><?= e(t('equipment.compatible_parts')) ?> <span class="muted small"><?= e(count($compatibleParts)) ?></span></h2>
+                <h2><i data-lucide="package"></i><?= e(t('equipment.compatible_parts')) ?> <span class="muted small"><?= e(count($compatibleParts)) ?></span></h2>
                 <?php if ($item['model_id']): ?><a href="<?= e(url('/parts', ['model_id' => $item['model_id']])) ?>"><?= e(t('common.see_all')) ?></a><?php endif; ?>
             </div>
             <?php if ($compatibleParts === []): ?>
@@ -380,7 +380,7 @@ $eqTabs = [
     </div>
     <div data-pane="documents" hidden>
         <section class="card eq-docs" id="documents">
-            <div class="card__title"><h2><?= e(t('documents.title')) ?></h2></div>
+            <div class="card__title"><h2><i data-lucide="file-badge"></i><?= e(t('documents.title')) ?></h2></div>
             <ul class="doc-list">
                 <?php foreach ($documents as $group): ?>
                     <?php $doc = $group['current']; ?>
@@ -455,7 +455,7 @@ $eqTabs = [
     <div>
         <section class="card">
             <div class="card__title">
-                <h2><?= e(t('equipment.readings')) ?></h2>
+                <h2><i data-lucide="gauge"></i><?= e(t('equipment.readings')) ?></h2>
                 <a class="btn btn--sm" href="<?= e(url('/meters', ['equipment_id' => $item['id']])) ?>"><i data-lucide="trending-up"></i><?= e(t('js.meters.show_evolution')) ?></a>
             </div>
             <?php if ($readings === []): ?>
@@ -492,7 +492,7 @@ $eqTabs = [
     <div>
         <section class="card">
             <div class="card__title">
-                <h2><?= e(t('equipment.fluids')) ?></h2>
+                <h2><i data-lucide="droplet"></i><?= e(t('equipment.fluids')) ?></h2>
                 <?php if ($currentUser->can('equipment.reading')): ?>
                     <button type="button" class="btn btn--sm" data-open="#fluid-dialog"><i data-lucide="droplet"></i><?= e(t('equipment.fluid_add')) ?></button>
                 <?php endif; ?>
@@ -532,7 +532,7 @@ $eqTabs = [
     </div>
     <div>
         <section class="card">
-            <div class="card__title"><h2><?= e(t('equipment.status_history')) ?></h2></div>
+            <div class="card__title"><h2><i data-lucide="activity"></i><?= e(t('equipment.status_history')) ?></h2></div>
             <?php if ($history === []): ?>
                 <p class="empty"><?= e(t('common.none')) ?></p>
             <?php else: ?>
