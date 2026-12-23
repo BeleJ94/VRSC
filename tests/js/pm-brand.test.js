@@ -84,10 +84,18 @@ test('Fiche générique (article) : PDF et classeur à partir de la même descri
     sections: [
       { title: 'Stock par site', headers: ['Site', 'Quantité', 'Valeur'], formats: [null, 'qty', 'money'], rows: [['Kolwezi', 7, 435.6], ['Likasi', 13, null]], widths: [30, 12, 16], totals: [1, 2] },
       { title: 'Mouvements', headers: ['Date', 'Type', 'Quantité'], formats: ['datetime', null, 'delta'], rows: [['2026-11-11 10:00:00', 'Sortie', -2], ['2026-06-22 11:21:00', 'Réception', 16]], landscape: true },
-      { title: 'Compatibilité', headers: ['Marque', 'Modèle'], formats: [null, null], rows: [] }
+      { title: 'Compatibilité', headers: ['Marque', 'Modèle'], formats: [null, null], rows: [] },
+      { title: 'Par mois', headers: ['Famille', '10/2026', '11/2026', 'Var.', 'Part'], formats: [null, 'money', 'money', 'trend', 'pct'], rows: [['Pièce', 100, 173, 0.73, 0.6], ['Pneu', 200, 100, -0.5, 0.4], ['Filtre', 0, 5, null, 0]], footer: ['Total', 300, 278, -0.0733, null] }
     ]
   };
+  const wide = Exporter.sheetDocDefinition({ ...p, landscape: true }, null, 'fr');
+  assert.strictEqual(wide.pageOrientation, 'landscape');
+  const trend = wide.content[wide.content.length - 1].stack[1].table.body;
+  assert.deepStrictEqual([trend[1][3].columns[1].text, trend[1][3].columns[1].color, trend[2][3].columns[1].color, trend[3][3].text], ['73 %', '#B42318', '#1E7A4C', '—'], 'hausse rouge, baisse verte, sans base : tiret');
+  assert.strictEqual(trend[1][4].text, '60 %');
+  assert.deepStrictEqual([trend.length, trend[4][0].text, trend[4][1].bold, trend[4][4].text], [5, 'Total', true, ''], 'ligne de total fournie');
   const doc = Exporter.sheetDocDefinition(p, '<svg/>', 'fr');
+  assert.strictEqual(doc.pageOrientation, 'portrait');
   const flat = JSON.stringify(doc.content);
   assert.strictEqual(doc.content[0].columns[0].svg, '<svg/>');
   assert.match(flat, /FLT-AIR — Filtre à air/);
@@ -100,7 +108,10 @@ test('Fiche générique (article) : PDF et classeur à partir de la même descri
 
   const ExcelJS = require('../../public/assets/vendor/exceljs.min.js');
   const wb = Exporter.buildSheetWorkbook(ExcelJS, p);
-  assert.deepStrictEqual(wb.worksheets.map((w) => w.name), ['Synthèse', 'Stock par site', 'Mouvements', 'Compatibilité']);
+  assert.deepStrictEqual(wb.worksheets.map((w) => w.name), ['Synthèse', 'Stock par site', 'Mouvements', 'Compatibilité', 'Par mois']);
+  const monthly = wb.getWorksheet('Par mois');
+  assert.deepStrictEqual([monthly.getCell('D5').value, monthly.getCell('D5').numFmt, monthly.getCell('E5').numFmt, monthly.getCell('D7').value], [0.73, '[Red]"▲" 0%;[Color10]"▼" 0%;"=" 0%', '0%', null], 'variation : nombre au format pourcentage coloré');
+  assert.deepStrictEqual([monthly.getCell('A8').value, monthly.getCell('B8').value.formula, monthly.getCell('D8').value, monthly.getCell('B8').font.bold], ['Total', 'SUM(B5:B7)', -0.0733, true]);
   const summary = wb.getWorksheet('Synthèse');
   assert.strictEqual(summary.getCell('A5').value, '60 u', 'carte de chiffre clé');
   assert.strictEqual(summary.getCell('B9').value, 'FLT-AIR');

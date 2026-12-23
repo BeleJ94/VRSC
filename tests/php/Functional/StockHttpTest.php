@@ -127,6 +127,24 @@ final class StockHttpTest extends DatabaseTestCase
         $locate = $this->http($session, 'GET', '/stock/locate', ['q' => 'FLT 1']);
         self::assertSame([302, true], [$locate->status, str_ends_with($locate->headers['Location'] ?? '', '/stock/where?q=FLT%201')]);
 
+        // Consommation : page vide sans sortie ; avec deux sorties, chiffres, barres mensuelles et hausse signalée.
+        $empty = $this->http($session, 'GET', '/stock/consumption')->body;
+        self::assertStringContainsString('data-report-table="#cons-table"', $empty);
+        self::assertStringNotContainsString('id="cons-table"', $empty);
+        foreach ([[2, -10.0], [1, -40.0]] as [$ago, $value]) {
+            $this->db->execute(
+                "INSERT INTO stock_movements (part_id, site_id, type, quantity, delta, stock_after, moved_on, unit_cost, value, user_id, created_at)
+                 VALUES (:p, :s, 'out', 1, -1, 9, :d, 20, :v, :u, NOW())",
+                ['p' => $this->part, 's' => $this->kolwezi, 'd' => date('Y-m-15', (int) strtotime("first day of -$ago months")), 'v' => $value, 'u' => $this->keeperK]
+            );
+        }
+        $cons = $this->http($session, 'GET', '/stock/consumption?group=site')->body;
+        foreach (['id="cons-table"', 'class="cons-bars"', 'data-top="1" data-spike="1"', 'cons-trend--up is-strong">▲ 300 %', 'data-sheet-export="pdf" data-sheet-source="cons-sheet"', '"trend"', '"footer":[', e(format_money(50)), 'Site KOLWEZI', 'data-report-rows="spike=1"', 'group=equipment'] as $needle) {
+            self::assertStringContainsString($needle, $cons, $needle);
+        }
+        self::assertStringNotContainsString('▼ 100 %', $cons, 'mois en cours non comparé');
+        self::assertStringContainsString(e(t('stock.unassigned')), $this->http($session, 'GET', '/stock/consumption?group=equipment')->body);
+
         // Un technicien n'a pas accès au module ; un lecteur consulte mais n'écrit pas.
         self::assertSame(403, $this->http($this->session($this->createUser('technician', [$this->kolwezi])), 'GET', '/stock')->status);
         $viewer = $this->session($this->createUser('viewer', [$this->kolwezi]));

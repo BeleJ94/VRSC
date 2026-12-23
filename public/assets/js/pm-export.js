@@ -2221,9 +2221,11 @@
   // --- Fiche générique (article…) : PDF A4 et classeur Excel à partir d'une même description ---------------
   // p : { title, code, name, subtitle, currency, generated, confidential, filename, labels: { summary, kpis, identity, none },
   //       kpis: [{ label, value, hint }], identity: [[libellé, valeur]], sections: [{ title, headers, rows, formats, widths, pdf_widths, landscape }] }
-  // formats par colonne : 'money' | 'qty' | 'delta' (quantité signée) | 'int' | 'date' | 'datetime' | null (texte).
+  // formats par colonne : 'money' | 'qty' | 'delta' (quantité signée) | 'int' | 'date' | 'datetime' | null (texte)
+  //   | 'pct' (fraction → %) | 'trend' (variation en fraction : repère ▲ rouge en hausse, ▼ vert en baisse).
+  // Options : p.landscape (PDF en paysage), section.footer (ligne de total fournie, en gras).
 
-  var SHEET_NUMERIC = { money: 1, qty: 1, delta: 1, int: 1 };
+  var SHEET_NUMERIC = { money: 1, qty: 1, delta: 1, int: 1, pct: 1, trend: 1 };
 
   /** Fiche PDF : bandeau (logo, code, nom), chiffres clés, identité, puis un tableau par section ; pied de page paginé. */
   function sheetDocDefinition(p, logo, locale) {
@@ -2231,7 +2233,7 @@
     var ORANGE = '#F5A369';
     var GREY = '#5B6573';
     var LINE = '#DDE1E6';
-    var W = 531;
+    var W = p.landscape ? 778 : 531;
     var L = p.labels;
     function qty(v) { return Core.formatNumber(v, locale, Number(v) % 1 ? 2 : 0); }
     function cell(v, f) {
@@ -2240,6 +2242,17 @@
       if (f === 'qty' || f === 'int') return { text: qty(v), fontSize: 7.5, alignment: 'right' };
       if (f === 'delta' && Number(v) === 0) return { text: '0', fontSize: 7.5, alignment: 'right', color: GREY };
       if (f === 'delta') return { text: (Number(v) < 0 ? '−' : '+') + qty(Math.abs(Number(v))), fontSize: 7.5, bold: true, alignment: 'right', color: Number(v) < 0 ? '#B42318' : '#1E7A4C' };
+      if (f === 'pct') return { text: Math.round(Number(v) * 100) + ' %', fontSize: 7.5, alignment: 'right' };
+      if (f === 'trend') {
+        var pct = Math.round(Number(v) * 100);
+        if (pct === 0) return { text: '= 0 %', fontSize: 7, alignment: 'right', color: GREY, noWrap: true };
+        // Le triangle est dessiné : il n'existe pas dans la police du PDF.
+        var tone = pct > 0 ? '#B42318' : '#1E7A4C';
+        return { columnGap: 2, columns: [
+          { width: 6, canvas: [{ type: 'polyline', closePath: true, color: tone, lineWidth: 0, lineColor: tone, points: pct > 0 ? [{ x: 0, y: 7 }, { x: 3, y: 2 }, { x: 6, y: 7 }] : [{ x: 0, y: 3 }, { x: 6, y: 3 }, { x: 3, y: 8 }] }] },
+          { width: '*', text: Math.abs(pct) + ' %', fontSize: 7, bold: true, color: tone, alignment: 'right', noWrap: true }
+        ] };
+      }
       if (f === 'date' || f === 'datetime') return { text: Core.formatDate(v, locale, f === 'datetime'), fontSize: 7.5, noWrap: true };
       // Les flèches ne sont pas dans la police du PDF.
       return { text: String(v).replace(/\s*→\s*/g, ' > ').replace(/\s*←\s*/g, ' < ').trim(), fontSize: 7.5 };
@@ -2252,6 +2265,13 @@
           headerRows: 1, dontBreakRows: true, widths: s.pdf_widths || s.headers.map(function () { return '*'; }),
           body: [s.headers.map(function (h, i) { return { text: h, bold: true, color: '#FFFFFF', fillColor: NAVY, fontSize: 7, alignment: SHEET_NUMERIC[formats[i]] ? 'right' : 'left' }; })]
             .concat(s.rows.map(function (r) { return s.headers.map(function (h, i) { return cell(r[i], formats[i]); }); }))
+            .concat(s.footer ? [s.headers.map(function (h, i) {
+              var c = cell(s.footer[i] === null && i > 0 ? '' : s.footer[i], formats[i]);
+              if (c.columns) return { stack: [c], fillColor: '#E8EEF4' };
+              c.bold = true; c.fillColor = '#E8EEF4';
+              if (c.text === '—') c.text = '';
+              return c;
+            })] : [])
         },
         layout: {
           hLineWidth: function (i, node) { return i === 0 || i === node.table.body.length ? 0 : 0.5; }, vLineWidth: function () { return 0; },
@@ -2309,6 +2329,7 @@
     }
     return {
       pageSize: 'A4',
+      pageOrientation: p.landscape ? 'landscape' : 'portrait',
       pageMargins: [32, 28, 32, 36],
       defaultStyle: { fontSize: 8, color: '#1D2733' },
       info: { title: p.title + ' ' + p.code, author: 'ETHAN VRSC', creator: 'ETHAN VRSC' },
@@ -2328,7 +2349,8 @@
     var wb = new ExcelJS.Workbook();
     wb.creator = 'ETHAN VRSC';
     wb.title = p.title + ' ' + p.code;
-    var FMT = { money: '#,##0.00 "' + (p.currency || '$') + '"', qty: '#,##0.##', delta: '+#,##0.##;-#,##0.##;0', int: '#,##0', date: 'dd/mm/yyyy', datetime: 'dd/mm/yyyy hh:mm' };
+    var FMT = { money: '#,##0.00 "' + (p.currency || '$') + '"', qty: '#,##0.##', delta: '+#,##0.##;-#,##0.##;0', int: '#,##0', date: 'dd/mm/yyyy', datetime: 'dd/mm/yyyy hh:mm',
+      pct: '0%', trend: '[Red]"▲" 0%;[Color10]"▼" 0%;"=" 0%' };
     var thin = { style: 'thin', color: { argb: 'FFDDE1E6' } };
     var border = { top: thin, left: thin, bottom: thin, right: thin };
     function toDate(s) {
@@ -2449,6 +2471,19 @@
         c.value = { formula: 'SUM(' + letter + '5:' + letter + (end - 1) + ')' };
         if (FMT[formats[ci]]) c.numFmt = FMT[formats[ci]];
       });
+      // Ligne de total fournie : les montants restent des sommes en formule, les autres valeurs sont reprises telles quelles.
+      if (sec.footer) {
+        sec.headers.forEach(function (h, i) {
+          var c = ws.getCell(end, i + 1);
+          var f = formats[i];
+          var v = sec.footer[i];
+          var letter = columnLetter(i + 1);
+          if (f === 'money') c.value = { formula: 'SUM(' + letter + '5:' + letter + (end - 1) + ')', result: Number(v) };
+          else c.value = v === null || v === undefined || v === '' ? null : (SHEET_NUMERIC[f] ? Number(v) : v);
+          if (FMT[f]) c.numFmt = FMT[f];
+          c.font = { bold: true }; c.border = border; c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE8EEF4' } };
+        });
+      }
       if ((sec.totals || []).length) {
         ws.getCell(end, 1).value = L.total;
         sec.headers.forEach(function (h, i) { var c = ws.getCell(end, i + 1); c.font = { bold: true }; c.border = border; c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE8EEF4' } }; });
