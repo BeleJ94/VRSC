@@ -2057,16 +2057,16 @@
       img.src = url;
     });
   }
-  function uploadPhotos(url, files) {
+  function uploadPhotos(url, files, primary) {
     files = Array.prototype.filter.call(files, function (f) { return /^image\//.test(f.type); });
     if (!files.length) return;
     // Confirmation : photos qui vont être ajoutées (nom, poids).
     var rows = files.map(function (f, i) { return [t('js.photo_n', { n: i + 1 }), f.name + ' · ' + Core.formatNumber(f.size / 1048576, locale, 1) + ' Mo']; });
     confirmSubmit(document.createElement('form'), { title: t('js.photos_confirm', { n: files.length }), rows: rows, kind: 'create', confirmLabel: t('js.photos_send') }).then(function (ok) {
-      if (ok) sendPhotos(url, files);
+      if (ok) sendPhotos(url, files, primary);
     });
   }
-  function sendPhotos(url, files) {
+  function sendPhotos(url, files, primary) {
     Swal.fire({ title: t('js.uploading', { n: files.length }), allowOutsideClick: false, didOpen: function () { Swal.showLoading(); } });
     files.reduce(function (chain, file) {
       return chain.then(function () {
@@ -2074,6 +2074,7 @@
           var data = new FormData();
           data.append('photo', blob, blob.name || file.name);
           data.append('_csrf', csrf);
+          if (primary) data.append('primary', '1');
           return $.ajax({ url: url, method: 'POST', data: data, processData: false, contentType: false });
         });
       });
@@ -2082,7 +2083,8 @@
     }).catch(function (xhr) { Swal.close(); ajaxError(xhr); });
   }
   $(document).on('change', '[data-photo-upload] input[type=file]', function () {
-    uploadPhotos($(this).closest('[data-photo-upload]').data('url'), this.files);
+    var $source = $(this).closest('[data-photo-upload]');
+    uploadPhotos($source.data('url'), this.files, !!$source.data('primary'));
     this.value = '';
   });
   $('[data-photo-drop]').each(function () {

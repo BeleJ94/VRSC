@@ -3171,4 +3171,6 @@ Grease the joints',
     'equipment.kpi_docs' => 'in order',
     'equipment.kpi_docs_issue' => ':n to settle',
     'equipment.plan_active' => 'Active',
+    'equipment.change_photo' => 'Change the main photo',
+    'equipment.add_first_photo' => 'Add a photo',
 ];

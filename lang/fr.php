@@ -3191,4 +3191,6 @@ Graisser les articulations',
     'equipment.kpi_docs' => 'en règle',
     'equipment.kpi_docs_issue' => ':n à régulariser',
     'equipment.plan_active' => 'Actif',
+    'equipment.change_photo' => 'Changer la photo principale',
+    'equipment.add_first_photo' => 'Ajouter une photo',
 ];

@@ -312,6 +312,10 @@ final class EquipmentController extends Controller
     {
         $id = $this->id($params);
         $photoId = $this->photoService->upload($id, $request->file('photo'), $request->string('caption'));
+        // Envoi depuis l'en-tête de la fiche : la nouvelle photo remplace la photo principale.
+        if ($request->string('primary') === '1') {
+            $this->photoService->setPrimary($id, $photoId);
+        }
         if ($request->wantsJson()) {
             return $this->json(['ok' => true, 'id' => $photoId, 'url' => url("/equipment/$id/photos/$photoId"), 'message' => t('flash.photo_added')]);
         }

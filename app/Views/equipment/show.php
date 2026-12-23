@@ -17,6 +17,17 @@ $openWo = count(array_filter($workOrders, static fn (array $w) => in_array($w['s
             <button type="button" class="eq-hero__img" data-lightbox="<?= e(url($eqUrl . '/photos/' . $primary['id'])) ?>" aria-label="<?= e(t('equipment.photos')) ?>">
                 <img src="<?= e(url($eqUrl . '/photos/' . $primary['id'])) ?>" alt="<?= e($item['code']) ?>" loading="lazy">
             </button>
+            <?php if ($currentUser->can('equipment.photo')): ?>
+                <?php /* Remplacer la photo principale : la nouvelle photo envoyée d'ici devient la principale. */ ?>
+                <label class="eq-hero__change" data-photo-upload data-primary="1" data-url="<?= e(url($eqUrl . '/photos')) ?>" title="<?= e(t('equipment.change_photo')) ?>" aria-label="<?= e(t('equipment.change_photo')) ?>">
+                    <i data-lucide="camera"></i><input type="file" accept="image/jpeg,image/png,image/webp" hidden>
+                </label>
+            <?php endif; ?>
+        <?php elseif ($currentUser->can('equipment.photo')): ?>
+            <label class="eq-hero__placeholder eq-hero__placeholder--add" data-photo-upload data-primary="1" data-url="<?= e(url($eqUrl . '/photos')) ?>" title="<?= e(t('equipment.add_first_photo')) ?>">
+                <i data-lucide="image-plus"></i><span><?= e(t('equipment.add_first_photo')) ?></span>
+                <input type="file" accept="image/jpeg,image/png,image/webp" hidden>
+            </label>
         <?php else: ?>
             <div class="eq-hero__placeholder"><i data-lucide="image"></i></div>
         <?php endif; ?>
@@ -122,7 +133,7 @@ $eqTiles = [
         'hint' => $fuelGauge && $fuelGauge['name'] ? $fuelGauge['name'] : '', 'open' => $readings !== [] ? ' data-report="eq-rep-readings"' : ''],
     ['icon' => 'file-signature', 'label' => t('ownership.' . $item['ownership']), 'value' => $contractText, 'tone' => 'text' . ($daysLeft !== null && $daysLeft < 0 ? ' edb-stat--bad' : ''),
         'hint' => (string) ($item['contract_ref'] ?? ''), 'open' => ' data-report="eq-rep-contract"'],
-    ['icon' => 'wrench', 'label' => t('js.open_wo'), 'value' => $openWo > 0 ? (string) $openWo : '', 'tone' => 'bad', 'hint' => '', 'open' => ' data-report-table="#eq-wo" data-report-rows="open=1" data-report-title="' . e(t('js.open_wo')) . '" data-report-icon="wrench"'],
+    ['icon' => 'wrench', 'label' => t('js.open_wo'), 'value' => $openWo > 0 ? (string) $openWo : '', 'tone' => 'bad', 'hint' => '', 'open' => ' data-report-table="#eq-wo" data-report-rows="active=1" data-report-title="' . e(t('js.open_wo')) . '" data-report-icon="wrench"'],
     ['icon' => 'file-badge', 'label' => t('documents.title'), 'value' => $docRequired > 0 ? $docOk . ' / ' . $docRequired : '', 'tone' => $docIssues > 0 ? 'bad' : ($docOk < $docRequired ? 'warn' : ''),
         'hint' => $docIssues > 0 ? t('equipment.kpi_docs_issue', ['n' => $docIssues]) : t('equipment.kpi_docs'), 'open' => ' data-report="eq-rep-docs"'],
     ['icon' => 'calendar-clock', 'label' => t('nav.preventive'), 'value' => $nextPlan !== null ? (explode(' · ', $planDue($nextPlan))[0] ?: '—') : '', 'tone' => '', 'hint' => $nextPlan !== null ? $nextPlan['title'] : '', 'open' => ' data-report="eq-rep-plans"'],
@@ -317,7 +328,7 @@ $eqTabs = [
                     <thead><tr><th><?= e(t('fields.reference')) ?></th><th><?= e(t('fields.title')) ?></th><th><?= e(t('fields.status')) ?></th><th><?= e(t('fields.reported_at')) ?></th><th class="num"><?= e(t('work_orders.parts_cost')) ?></th></tr></thead>
                     <tbody>
                     <?php foreach ($workOrders as $wo): ?>
-                        <tr data-open="<?= in_array($wo['status'], ['open', 'in_progress', 'waiting_part'], true) ? '1' : '0' ?>">
+                        <tr data-active="<?= in_array($wo['status'], ['open', 'in_progress', 'waiting_part'], true) ? '1' : '0' ?>">
                             <td class="nowrap"><a href="<?= e(url('/work-orders/' . $wo['id'])) ?>"><?= e($wo['reference']) ?></a></td>
                             <td><?= e($wo['title']) ?> <span class="muted">· <?= e(label('wo_type', $wo['type'])) ?></span></td>
                             <td><?= wo_status_badge($wo['status']) ?></td>
