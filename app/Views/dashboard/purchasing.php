@@ -11,7 +11,7 @@ $to = $period['to'];
 $months = $dash['trend_months'];
 $bounds = static fn (string $m): array => ['from' => $m . '-01', 'to' => date('Y-m-t', (int) strtotime($m . '-01'))];
 $kpi = static fn (array $args): string => $view->partial('dashboard/_kpi', $args);
-$asAttr = static fn (array $spec): string => ' data-drill="' . e(json_encode($spec, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) . '"';
+$asAttr = static fn (array $spec): string => drill_attr($spec, $currentUser ?? null);
 $isMonth = in_array($period['key'], ['month', 'last_month'], true);
 $edb = static fn (array $p, string $title, array $chips = []): array => drill_spec('purchase_requests', '/edb/data', $title, $p + $q, '/edb', '/edb/{id}', $chips);
 $orders = static fn (array $p, string $title, array $chips = []): array => drill_spec('drill_orders', '/dashboard/drill/orders', $title, $p + $q, '/purchases', '{!link}', $chips, false);

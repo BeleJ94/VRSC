@@ -9,7 +9,7 @@ $from = $period['from'];
 $to = $period['to'];
 $months = $dash['trend_months'];
 $kpi = static fn (array $args): string => $view->partial('dashboard/_kpi', $args);
-$asAttr = static fn (array $spec): string => ' data-drill="' . e(json_encode($spec, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) . '"';
+$asAttr = static fn (array $spec): string => drill_attr($spec, $currentUser ?? null);
 $mine = ['requested_by' => $dash['user_id']];
 $edb = static fn (array $p, string $title, array $chips = []): array => drill_spec('purchase_requests', '/edb/data', $title, $p + $mine, '/edb', '/edb/{id}', $chips);
 $statusChips = [['label' => t('common.all'), 'params' => []]];

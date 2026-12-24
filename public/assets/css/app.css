@@ -2533,3 +2533,7 @@ form.per-cell--todo { margin: 0; padding: 0; }
 .eq-hero__change { position: absolute; right: 6px; bottom: 6px; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: rgba(13, 30, 48, .78); color: #fff; cursor: pointer; box-shadow: 0 1px 3px rgba(0, 0, 0, .35); }
 .eq-hero__change:hover, .eq-hero__change:focus-within { background: var(--accent); }
 .eq-hero__change [data-lucide] { width: 15px; height: 15px; }
+
+/* Élément de tableau de bord sans détail accessible pour ce compte : affiché, mais pas cliquable. */
+[data-drill-off] { cursor: default; }
+[data-drill-off]:hover, [data-drill-off]:focus { background: inherit; box-shadow: none; transform: none; }

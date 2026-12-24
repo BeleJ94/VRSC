@@ -58,7 +58,7 @@ $todoLabels = [
     <section class="xdash-todo" aria-label="<?= e(t('dashboard.todo')) ?>">
         <span class="xdash-todo__title"><i data-lucide="list-checks"></i><?= e(t('dashboard.todo')) ?></span>
         <?php foreach ($todo as $item): ?>
-            <a class="xdash-todo__item xdash-todo__item--<?= e($item['level']) ?>" href="<?= e(url($item['url'])) ?>"<?= isset($todoDrills[$item['key']]) ? ' data-drill="' . e(json_encode($todoDrills[$item['key']], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) . '"' : '' ?>>
+            <a class="xdash-todo__item xdash-todo__item--<?= e($item['level']) ?>" href="<?= e(url($item['url'])) ?>"<?= isset($todoDrills[$item['key']]) && drill_allowed($todoDrills[$item['key']], $currentUser ?? null) ? ' data-drill="' . e(json_encode($todoDrills[$item['key']], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) . '"' : '' ?>>
                 <i data-lucide="<?= e($item['icon']) ?>"></i><strong><?= e($item['count']) ?></strong><span><?= e(t($todoLabels[$item['key']])) ?></span>
             </a>
         <?php endforeach; ?>

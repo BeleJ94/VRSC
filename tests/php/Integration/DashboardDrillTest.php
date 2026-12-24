@@ -112,10 +112,20 @@ final class DashboardDrillTest extends DatabaseTestCase
         // Le détail pointé par la notification renvoie bien l'OT.
         self::assertSame([$id], array_map('intval', array_column($this->json('/work-orders/data?draw=1&status=active&priority=critical')['data'], 'id')));
 
-        // Sans droit de lecture sur les OT : le directeur ne reçoit que ce qu'il peut ouvrir.
-        $director = $this->createUser('director', [$this->site]);
-        $res = $this->http(Session::memory(['auth_user_id' => $director]), 'GET', '/notifications', [], self::AJAX);
+        // Sans droit de lecture sur les OT (Direction logistique) : seulement ce que le compte peut ouvrir.
+        $logistics = $this->createUser('logistics', [$this->site]);
+        $res = $this->http(Session::memory(['auth_user_id' => $logistics]), 'GET', '/notifications', [], self::AJAX);
         self::assertSame(['down', 'meter_stale'], array_column(json_decode($res->body, true)['items'], 'key'));
+
+        // Tableau de bord maintenance : la Direction générale ouvre le détail des OT ; un profil sans droit sur les OT
+        // voit les mêmes chiffres, mais sans élément cliquable vers des données qu'il ne peut pas lire.
+        $director = $this->createUser('director', [$this->site]);
+        $directorSession = Session::memory(['auth_user_id' => $director]);
+        self::assertSame(200, $this->http($directorSession, 'GET', '/work-orders/data?draw=1', [], self::AJAX)->status);
+        self::assertStringContainsString('/work-orders/data', $this->http($directorSession, 'GET', '/?view=maintenance')->body);
+        $page = $this->http(Session::memory(['auth_user_id' => $logistics]), 'GET', '/?view=maintenance')->body;
+        self::assertStringNotContainsString('/work-orders/data', $page);
+        self::assertStringContainsString('data-drill-off', $page);
 
         // Hors périmètre : rien.
         $other = $this->createUser('manager', [$this->createSite('METALKOL')]);

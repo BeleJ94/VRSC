@@ -218,6 +218,66 @@ function drill(string $table, string $source, string $title, array $params = [],
  * Spécification d'une fenêtre de détail (tableau). $row « {!link} » = lien de ligne fourni par le serveur.
  * $page reçoit les filtres seulement si elle les comprend ($pageParams = false pour une page sans ces filtres).
  */
+/**
+ * Droit exigé par la route de données de chaque fenêtre de détail (même règle que app/routes.php).
+ * Une source absente de la liste reste ouverte : la route décide.
+ */
+const DRILL_PERMISSIONS = [
+    '/work-orders/data' => 'workorder.view', '/preventive/data' => 'preventive.view', '/equipment/data' => 'equipment.view',
+    '/documents/data' => 'equipment.view', '/edb/data' => 'edb.view', '/costs/data' => 'costs.view', '/procurement/data' => 'parts.view',
+    '/stock/journal/data' => 'stock.view', '/dashboard/drill/payments' => 'finance.view', '/dashboard/drill/my-payments' => 'finance.request',
+    '/dashboard/drill/invoices' => 'finance.view', '/dashboard/drill/commitments' => 'finance.view', '/dashboard/drill/orders' => 'edb.view',
+    '/dashboard/drill/cost-lines' => 'costs.view', '/dashboard/drill/stock-values' => 'stock.view',
+];
+
+/** Fiches ouvertes au clic sur une ligne dont le droit diffère de celui des données (sinon : ligne non cliquable). */
+const DRILL_ROW_PERMISSIONS = ['/preventive/{id}/edit' => 'preventive.manage'];
+
+/** Le compte peut-il lire les données de cette fenêtre de détail ? */
+function drill_allowed(array $spec, ?object $user): bool
+{
+    $source = (string) ($spec['source'] ?? '');
+    foreach (DRILL_PERMISSIONS as $path => $permission) {
+        if (str_ends_with($source, $path)) {
+            return $user !== null && method_exists($user, 'can') && $user->can($permission);
+        }
+    }
+
+    return true;
+}
+
+/**
+ * Fenêtre de détail adaptée au compte : null s'il ne peut pas en lire les données ; sinon, les lignes ne mènent
+ * pas à une fiche qu'il ne pourrait pas ouvrir.
+ */
+function drill_for(array $spec, ?object $user): ?array
+{
+    if (!drill_allowed($spec, $user)) {
+        return null;
+    }
+    foreach (DRILL_ROW_PERMISSIONS as $path => $permission) {
+        if (str_ends_with((string) ($spec['row'] ?? ''), $path) && ($user === null || !method_exists($user, 'can') || !$user->can($permission))) {
+            $spec['row'] = null;
+        }
+    }
+
+    return $spec;
+}
+
+/**
+ * Attribut d'ouverture d'une fenêtre de détail, ou rien si le compte n'a pas le droit d'en lire les données :
+ * l'élément reste affiché mais n'est plus cliquable (pas de message « droits insuffisants » au clic).
+ */
+function drill_attr(array $spec, ?object $user): string
+{
+    $spec = drill_for($spec, $user);
+    if ($spec === null) {
+        return ' data-drill-off';
+    }
+
+    return ' data-drill="' . e(json_encode($spec, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) . '"';
+}
+
 function drill_spec(string $table, string $source, string $title, array $params = [], ?string $page = null, ?string $row = null, array $chips = [], bool $pageParams = true): array
 {
     $params = array_filter($params, static fn ($v) => $v !== null && $v !== '');

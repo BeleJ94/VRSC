@@ -29,6 +29,10 @@ if (count($series) > 1 && max($series) > 0) {
         $points .= round($i * $step, 1) . ',' . round(26 - (($v - $min) / $range) * 22, 1) . ' ';
     }
 }
+// Détail inaccessible pour ce compte : la carte reste affichée, sans être cliquable.
+if ($drill !== null) {
+    $drill = drill_for($drill, $currentUser ?? null);
+}
 $attrs = $drill !== null ? ' role="button" tabindex="0" data-drill="' . e(json_encode($drill, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) . '"'
     : ($peek !== null ? ' role="button" tabindex="0"' . $peek : '');
 $interactive = $attrs !== '';
@@ -46,7 +50,7 @@ $interactive = $attrs !== '';
     </span>
     <?php if ($points !== ''): ?>
         <svg class="xkpi__spark" viewBox="0 0 100 28" preserveAspectRatio="none" aria-hidden="true"><polyline points="<?= e(trim($points)) ?>"/></svg>
-        <?php if ($monthDrill !== null && count($months) === count($series)): ?>
+        <?php if ($monthDrill !== null && count($months) === count($series) && $months !== [] && drill_allowed($monthDrill($months[0]), $currentUser ?? null)): ?>
             <span class="xkpi__points">
                 <?php foreach ($series as $i => $v): ?>
                     <?php $m = $months[$i]; ?>
