@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>ETHAN VRSC — Mises à jour au regard du cahier des charges du 9 décembre 2026</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  .ok-ko { width: 15mm; }
+  .accounts { font-size: 8.4pt; } .accounts code { font-size: 8pt; }
+  .req td:nth-child(1) { width: 14mm; font-weight: 700; color: var(--navy); }
+  .req td:nth-child(3) { width: 22mm; }
+  .req td:nth-child(4) { width: 12mm; text-align: center; }
+  .test { break-inside: auto; }
+  .test .shot img { max-height: 92mm; object-fit: contain; object-position: left top; }
+  .test__go { border: 1px solid var(--line); border-top: 0; padding: 2mm 3mm; font-size: 9pt; background: #FEF6EE; break-after: avoid; }
+  .shot { margin: 2mm 0 3mm; }
+  .shot figcaption b { color: #C2621B; }
+  .legend td:first-child { width: 9mm; text-align: center; font-weight: 700; color: #fff; background: #F08A3C !important; border-bottom: 2px solid #fff; }
+  .legend { font-size: 8.8pt; }
+</style>
+</head>
+<body>
+
+<section>
+  <img src="../../../public/assets/img/logo-vrsc.svg" alt="VRSC" style="width:44mm">
+  <div class="cover__band" style="margin:8mm 0 6mm">
+    <div class="cover__kicker">Fiche de vérification</div>
+    <h1 style="font-size:22pt;margin:2mm 0">Mises à jour d'ETHAN VRSC au regard du cahier des charges</h1>
+    <p class="muted" style="margin:0">Référence : « Cahier des charges fonctionnel consolidé — SFE &amp; Gestion financière », document de travail du 9 décembre 2026. La facturation normalisée (SFE, § 1.1) est <b>hors de cette vérification</b> : le cahier prévoit une démonstration distincte.</p>
+  </div>
+
+  <h2>Mode d'emploi</h2>
+  <ul>
+    <li>La partie <b>Se repérer et interagir</b> montre où trouver chaque écran et comment s'en servir.</li>
+    <li>La <b>synthèse</b> résume chaque exigence, son état et le test qui la vérifie.</li>
+    <li>Les <b>tests V1 à V8</b> se déroulent dans l'ordre indiqué. Pour chaque étape : le compte à utiliser, l'action, le résultat attendu et une case OK / KO.</li>
+    <li>Un écart se note en KO avec une courte description et, si possible, une capture d'écran.</li>
+    <li>Les tests consultent surtout des écrans et des états. Les étapes qui créent des données sont signalées par <b>(crée une donnée)</b>.</li>
+  </ul>
+
+  <h3>Comptes de test</h3>
+  <table class="accounts">
+    <tr><th>Profil</th><th>Nom</th><th>Identifiant (e-mail)</th><th>Mot de passe</th><th>Périmètre</th><th>Tests</th></tr>
+    <tr><td>Direction générale</td><td>Albert Ngoy</td><td><code>albert.ngoy@vrsc.test</code></td><td><code>Password@2026</code></td><td>Tous les sites</td><td>V3, V4, V7</td></tr>
+    <tr><td>Direction financière</td><td>Sandrine Kalala</td><td><code>sandrine.kalala@vrsc.test</code></td><td><code>Password@2026</code></td><td>Tous les sites</td><td>V1, V2</td></tr>
+    <tr><td>Direction des opérations</td><td>Didace Mutamba</td><td><code>didace.mutamba@vrsc.test</code></td><td><code>Password@2026</code></td><td>Tous les sites</td><td>V3</td></tr>
+    <tr><td>Direction logistique</td><td>Patrick Mukendi</td><td><code>patrick.mukendi@vrsc.test</code></td><td><code>Password@2026</code></td><td>Tous les sites</td><td>V4, V5, V6</td></tr>
+    <tr><td>Acheteur</td><td>Josué Ilunga</td><td><code>josue.ilunga@vrsc.test</code></td><td><code>Password@2026</code></td><td>Tous les sites</td><td>— (réserve)</td></tr>
+    <tr><td>Administrateur technique</td><td>Nathan Kabongo</td><td><code>nathan.kabongo@vrsc.test</code></td><td><code>Password@2026</code></td><td>Paramétrage uniquement</td><td>V3, V8</td></tr>
+    <tr><td>Responsable maintenance</td><td>Didier Kabeya</td><td><code>didier.kabeya@vrsc.test</code></td><td><code>Password@2026</code></td><td>Site de test</td><td>V1, V3, V7</td></tr>
+    <tr><td>Magasinier</td><td>Henri Mwamba</td><td><code>henri.mwamba@vrsc.test</code></td><td><code>Password@2026</code></td><td>Site de test</td><td>V4, V5</td></tr>
+    <tr><td>Caissière</td><td>Grâce Nawej</td><td><code>grace.nawej@vrsc.test</code></td><td><code>Password@2026</code></td><td>Site de test</td><td>V2</td></tr>
+    <tr><td>Demandeur</td><td>Ruth Tshibangu</td><td><code>ruth.tshibangu@vrsc.test</code></td><td><code>Password@2026</code></td><td>Site de test</td><td>V2</td></tr>
+  </table>
+  <div class="note"><b>Adresse :</b> celle du serveur en ligne communiquée par BELEJ-CONSULTING. <b>Mot de passe commun :</b> <code>Password@2026</code>. Les tests sont écrits avec le site de Kolwezi : sur le serveur, le « site de test » est celui choisi à la création des comptes ; remplacez « Kolwezi » par ce site dans les résultats attendus. Les étapes notées « Administrateur » se font avec <code>nathan.kabongo</code>, qui accède au paramétrage, aux utilisateurs, au journal et aux sauvegardes, mais à aucune donnée métier.</div>
+  <div class="note note--warn">Ces comptes servent uniquement à la recette. Les désactiver après la recette (Administration → Utilisateurs), ou changer leur mot de passe : il figure dans ce document.</div>
+</section>
+
+<section class="page">
+  <h2>Se repérer et interagir</h2>
+  <h3>1. L'en-tête et le menu</h3>
+  <figure class="shot"><img src="../img/v-menu.png" alt=""><figcaption>Exemple : Direction logistique, menu <b>Stocks</b> ouvert. Chaque compte ne voit que les menus de ses fonctions.</figcaption></figure>
+  <table class="legend">
+    <tr><td>1</td><td><b>Site de travail</b> : « Tous les sites » pour une vue consolidée (directions), ou un site précis. Le choix s'applique à toutes les pages.</td></tr>
+    <tr><td>2</td><td><b>Rechercher</b> (ou <code>Ctrl K</code>) : un engin, un article, un EDB, un bon… dans votre périmètre seulement.</td></tr>
+    <tr><td>3</td><td><b>Nouveau</b> : raccourcis de création (EDB, ordre de travail, ravitaillement, transfert, décaissement) selon vos droits. La cloche à côté montre les notifications.</td></tr>
+    <tr><td>4</td><td><b>Menu principal</b> : Mon travail (tableau de bord, Mes validations), Besoins &amp; achats, Stocks, Flotte, Maintenance, Finance, Rapports. Un clic ouvre le sous-menu. La roue dentée à droite ouvre l'<b>Administration</b>. Les pastilles comptent les dossiers à traiter.</td></tr>
+    <tr><td>5</td><td><b>Mon compte</b> : nom et fonction du compte connecté, déconnexion. FR / EN change la langue.</td></tr>
+    <tr><td>6</td><td><b>Fil d'Ariane</b> : rappelle où vous êtes ; chaque élément est cliquable.</td></tr>
+  </table>
+</section>
+
+<section class="page">
+  <h3>2. Une page type : chiffres clés, onglets, filtres, exports</h3>
+  <figure class="shot"><img src="../img/v-stock.png" alt=""><figcaption>Stocks → État des stocks (Direction logistique). La même organisation se retrouve sur la plupart des pages.</figcaption></figure>
+  <table class="legend">
+    <tr><td>1</td><td><b>Onglets</b> de la rubrique : un clic change de vue sans quitter la rubrique (ici : État, Journal, Où trouver, Consommation, Transferts, Inventaires, Clôtures).</td></tr>
+    <tr><td>2</td><td><b>Chiffres clés</b> : <b>cliquez sur un chiffre</b> pour ouvrir son détail dans une fenêtre (voir 3). Un chiffre grisé « — » n'a rien à montrer.</td></tr>
+    <tr><td>3</td><td><b>Filtres</b> : recherche, période, site, vue « Par magasin » ou « Consolidée (tous magasins) ». Le tableau et les chiffres se mettent à jour aussitôt, sans bouton à presser. Sur certaines pages (Rapports EDB, Coûts), le bouton <b>Actualiser la synthèse</b> recalcule les cartes du haut.</td></tr>
+    <tr><td>4</td><td><b>Exports</b> : <b>Excel</b> télécharge le fichier ; <b>PDF</b> ou <b>Aperçu PDF</b> ouvre d'abord un aperçu, avec <b>Télécharger</b>, <b>Imprimer</b> ou <b>Fermer</b>. L'export reprend les filtres choisis.</td></tr>
+    <tr><td>5</td><td><b>Lignes cliquables</b> : un clic ouvre la fiche (article, engin, EDB…) ou son détail. Un clic sur l'en-tête d'une colonne trie le tableau.</td></tr>
+  </table>
+</section>
+
+<section class="page">
+  <h3>3. La fenêtre de détail</h3>
+  <figure class="shot"><img src="../img/v-modal.png" alt=""><figcaption>Clic sur le chiffre « Sous le seuil » : la fenêtre liste les lignes concernées.</figcaption></figure>
+  <table class="legend">
+    <tr><td>1</td><td>Titre et nombre de lignes. S'il n'y a qu'une ligne, la fenêtre montre une fiche courte avec un bouton <b>Voir plus</b>.</td></tr>
+    <tr><td>2</td><td><b>Excel</b> et <b>PDF</b> exportent ce détail seul ; <b>Ouvrir la liste</b> mène à la page complète ; <b>×</b> ou la touche <code>Échap</code> ferme.</td></tr>
+    <tr><td>3</td><td>Tableau du détail : recherche, tri par colonne, choix du nombre de lignes, pages.</td></tr>
+  </table>
+  <div class="note"><b>Mes validations</b> (menu Mon travail) regroupe tout ce que le compte connecté doit approuver : EDB, transferts, inventaires, décaissements… Ouvrir une demande, choisir la décision, ajouter un commentaire, enregistrer.</div>
+</section>
+
+<section class="page">
+  <h2>Synthèse exigence par exigence</h2>
+  <p class="small muted"><span class="tag tag--ok">Livré</span> disponible et couvert par un test automatisé · <span class="tag tag--part">Partiel</span> disponible avec une limite, ou à confirmer par VRSC · <span class="tag tag--out">Non livré</span> hors de cette version</p>
+  <table class="req">
+    <tr><th>§</th><th>Exigence</th><th>État</th><th>Test</th></tr>
+    <tr><td>1.2</td><td>Facture fournisseur complète : NIF, numéro, date, devise, site, projet, EDB, commande, réception, justificatif, statut de paiement</td><td><span class="tag tag--ok">Livré</span></td><td>V1</td></tr>
+    <tr><td>1.2</td><td>TVA calculée par ligne selon des taux paramétrés ; opérations taxables, exonérées, non soumises ; TVA déductible ou non</td><td><span class="tag tag--ok">Livré</span></td><td>V1</td></tr>
+    <tr><td>1.2</td><td>TVA consolidée par fournisseur, site, projet et mois ; journal des achats ; anomalies ; arrêté du mois ; export Excel et PDF</td><td><span class="tag tag--ok">Livré</span></td><td>V1</td></tr>
+    <tr><td>1.2</td><td>Notes de crédit et de débit, corrections avec historique, doublons</td><td><span class="tag tag--ok">Livré</span></td><td>V1</td></tr>
+    <tr><td>1.2</td><td>Devises et taux de change datés</td><td><span class="tag tag--part">Partiel</span></td><td>V1</td></tr>
+    <tr><td>1.2</td><td>Rapprochement TVA collectée / TVA déductible</td><td><span class="tag tag--part">Partiel</span></td><td>V1</td></tr>
+    <tr><td>1.3 · 5</td><td>Caisses locales, journal quotidien, soldes d'ouverture et de clôture, avances à justifier, paiements partiels, échéances</td><td><span class="tag tag--ok">Livré</span></td><td>V2</td></tr>
+    <tr><td>1.3 · 5</td><td>Montants demandé / engagé / payé / restant ; imputation site, projet, équipement, centre de coûts</td><td><span class="tag tag--ok">Livré</span></td><td>V2</td></tr>
+    <tr><td>1.3 · 5</td><td>Double règlement interdit ; séparation demande, approbation, réception, paiement ; preuve de paiement obligatoire</td><td><span class="tag tag--ok">Livré</span></td><td>V2</td></tr>
+    <tr><td>2</td><td>Sites et magasins sans limite de nombre, comptes individuels, rattachement aux sites et fonctions, base unique</td><td><span class="tag tag--ok">Livré</span></td><td>V3</td></tr>
+    <tr><td>2</td><td>Restrictions appliquées aux écrans, recherches, rapports, exports et notifications ; droit d'export séparé</td><td><span class="tag tag--ok">Livré</span></td><td>V3</td></tr>
+    <tr><td>2 · 2.1</td><td>Matrice des 6 profils, dont l'administrateur technique sans accès métier ; consolidation réservée aux directions</td><td><span class="tag tag--ok">Livré</span></td><td>V3</td></tr>
+    <tr><td>2</td><td>Journal des connexions, échecs, changements de droits, délégations, exports et accès refusés ; revue des habilitations</td><td><span class="tag tag--ok">Livré</span></td><td>V3</td></tr>
+    <tr><td>3</td><td>Tableaux de bord par direction ; KPI (exécution EDB, disponibilité, coût par engin, L/100 km ou L/h, conformité, délais) ; KRI</td><td><span class="tag tag--ok">Livré</span></td><td>V4</td></tr>
+    <tr><td>3</td><td>Sauvegardes et restauration testée ; audit</td><td><span class="tag tag--ok">Livré</span></td><td>V8</td></tr>
+    <tr><td>3</td><td>Chiffrement des communications (HTTPS)</td><td><span class="tag tag--part">Partiel</span></td><td>V8</td></tr>
+    <tr><td>3</td><td>Réversibilité</td><td><span class="tag tag--part">Partiel</span></td><td>—</td></tr>
+    <tr><td>3.2 · 3.4</td><td>Fiche par magasin et état consolidé tous magasins ; stock réservé, disponible, en transit ; seuils, ruptures, excédents</td><td><span class="tag tag--ok">Livré</span></td><td>V5</td></tr>
+    <tr><td>3.2 · 3.4</td><td>Mouvements horodatés et justifiés, sans effacement ; recherche d'un article sur tous les sites</td><td><span class="tag tag--ok">Livré</span></td><td>V5</td></tr>
+    <tr><td>3.2 · 3.4</td><td>Consommations mensuelles par famille, site, engin et <b>projet</b> (mise à jour du 23/12/2026)</td><td><span class="tag tag--ok">Livré</span></td><td>V5</td></tr>
+    <tr><td>3.2 · 3.4</td><td>Transfert documenté (demande → autorisation → bon → sortie → réception → écarts) ; inventaire corrigé après validation ; périodes clôturées et verrouillées</td><td><span class="tag tag--ok">Livré</span></td><td>V5</td></tr>
+    <tr><td>3.2</td><td>Valorisation du stock (coût moyen pondéré)</td><td><span class="tag tag--part">Partiel</span></td><td>V5</td></tr>
+    <tr><td>4</td><td>Circuit EDB en 9 étapes ; statuts « en attente », « approuvé non exécuté » (dont « exécution partielle »), « approuvé exécuté », « annulé » ; motifs historisés</td><td><span class="tag tag--ok">Livré</span></td><td>V6</td></tr>
+    <tr><td>4.1</td><td>Trois rapports mensuels EDB : soldes d'ouverture et de clôture, reports, taux d'exécution en nombre et en valeur, motif de blocage, filtres, export</td><td><span class="tag tag--ok">Livré</span></td><td>V6</td></tr>
+    <tr><td>3 · 4</td><td>Délais d'approvisionnement : demande → commande, commande → réception, demande → livraison</td><td><span class="tag tag--ok">Livré</span></td><td>V6</td></tr>
+    <tr><td>8.1</td><td>Coût mensuel par équipement : carburant, pièces, main-d'œuvre, prestations ; ratios ; mois précédent ; cumul annuel ; classement ; données manquantes signalées ; validation et clôture</td><td><span class="tag tag--ok">Livré</span></td><td>V7</td></tr>
+    <tr><td>3 · 3.1 · 3.4</td><td>Fonctionnement hors connexion, synchronisation et reprise sans doublon</td><td><span class="tag tag--out">Non livré</span></td><td>—</td></tr>
+  </table>
+  <div class="note note--warn"><b>Limites des lignes « Partiel »</b>
+    <ul style="margin:1mm 0 0">
+      <li>Devises, taux de change et règles fiscales : le mécanisme est en place ; les règles restent à valider par la Finance de VRSC.</li>
+      <li>TVA collectée : saisie (reportée) à la main, car le logiciel n'émet pas de facture client tant que la SFE n'est pas décidée.</li>
+      <li>HTTPS : se configure sur le serveur, pas dans le logiciel.</li>
+      <li>Réversibilité : sauvegardes SQL complètes et exports Excel ; pas d'export global documenté.</li>
+      <li>Coût moyen pondéré : retenu par défaut, à confirmer par VRSC.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="page test">
+  <div class="test__head"><b>V1 — Factures fournisseurs et TVA (§ 1.2)</b><span>≈ 20 min</span></div>
+  <div class="test__goal">Objectif : TVA exacte par ligne, consolidée, justifiée et exportable ; corrections tracées.</div>
+  <div class="test__go"><b>Pour y aller :</b> connecté avec <code>sandrine.kalala</code>, menu <b>Finance → TVA</b>. Les onglets de la ligne 2 donnent les cinq vues de la TVA.</div>
+  <figure class="shot"><img src="../img/v-vat.png" alt=""><figcaption>Finance → TVA. <b>1</b> rubriques de la Finance · <b>2</b> vues de la TVA · <b>3</b> période et site · <b>4</b> chiffres du mois · <b>5</b> report de la TVA collectée.</figcaption></figure>
+  <table class="steps">
+    <tr><th>#</th><th>Compte</th><th>Action</th><th>Résultat attendu</th><th>OK / KO</th></tr>
+    <tr><td>1</td><td>sandrine.kalala</td><td>Finance → TVA → onglet <b>Taux et devises</b>.</td><td>Taux paramétrés (taxable, exonéré, non soumis ; déductible ou non). Un taux de change vaut à partir de sa date.</td><td class="ok-ko"><span class="box"></span>OK <span class="box"></span>KO</td></tr>
+    <tr><td>2</td><td>sandrine.kalala</td><td>Finance → Factures → ouvrir une facture existante.</td><td>Fournisseur et NIF, numéro et date, devise, site, projet, EDB, commande, réception, justificatif et statut de paiement visibles ; TVA détaillée par ligne.</td><td class="ok-ko"><span class="box"></span>OK <span class="box"></span>KO</td></tr>
+    <tr><td>3</td><td>sandrine.kalala</td><td><b>(crée une donnée)</b> Enregistrer une facture en devise étrangère avec deux lignes à taux différents (une exonérée).</td><td>TVA calculée ligne par ligne ; montants en devise et en monnaie de base conservés ; sans taux de change, l'enregistrement est refusé.</td><td class="ok-ko"><span class="box"></span>OK <span class="box"></span>KO</td></tr>
+    <tr><td>4</td><td>sandrine.kalala</td><td><b>(crée une donnée)</b> Sur cette facture : ajouter une <b>note de crédit</b>, puis tenter d'enregistrer la même facture une seconde fois.</td><td>Le montant dû diminue, l'historique est conservé ; le doublon est refusé ou signalé.</td><td class="ok-ko"><span class="box"></span>OK <span class="box"></span>KO</td></tr>
+    <tr><td>5</td><td>sandrine.kalala</td><td>Finance → TVA → onglet <b>TVA consolidée</b> : changer le regroupement (fournisseur, site, projet, mois).</td><td>Totaux cohérents avec les factures ; chaque chiffre ouvre son détail.</td><td class="ok-ko"><span class="box"></span>OK <span class="box"></span>KO</td></tr>
+    <tr><td>6</td><td>sandrine.kalala</td><td>Finance → TVA → onglets <b>Journal des achats</b> et <b>Anomalies</b> ; exporter en Excel puis en PDF.</td><td>Une ligne par facture ou note (notes de crédit négatives) ; pièces à vérifier listées ; fichiers lisibles avec des montants au bon format.</td><td class="ok-ko"><span class="box"></span>OK <span class="box"></span>KO</td></tr>
+    <tr><td>7</td><td>sandrine.kalala</td><td>Finance → TVA → onglet <b>Position du mois</b> : cadre « Reporter une TVA collectée » et état préparatoire ; consulter l'arrêté du mois (ne pas arrêter un mois réel).</td><td>TVA collectée reportée et comparée à la TVA déductible ; un mois arrêté est figé et une facture tardive passe au mois ouvert suivant.</td><td class="ok-ko"><span class="box"></span>OK <span class="box"></span>KO</td></tr>
+    <tr><td>8</td><td>didier.kabeya</td><td>Ouvrir Finance → TVA par l'adresse <code>/finance/vat</code>.</td><td>Accès refusé : un responsable de site ne voit pas la TVA consolidée.</td><td class="ok-ko"><span class="box"></span>OK <span class="box"></span>KO</td></tr>
+  </table>
+</section>
+
+<section class="page test">
+  <div class="test__head"><b>V2 — Trésorerie, caisse et double paiement (§ 1.3 et 5)</b><span>≈ 15 min</span></div>
+  <div class="test__goal">Objectif : toute sortie de fonds est liée à un engagement et à un justificatif ; un même règlement ne passe pas deux fois.</div>
+  <div class="test__go"><b>Pour y aller :</b> menu <b>Finance</b> : Caisse, Décaissements, Synthèse finance ; menu <b>Rapports → États de dépenses</b>.</div>
+  <table class="steps">
+    <tr><th>#</th><th>Compte</th><th>Action</th><th>Résultat attendu</th><th>OK / KO</th></tr>
+    <tr><td>1</td><td>grace.nawej</td><td>Finance → <b>Caisse</b>.</td><td>Journal quotidien de la caisse de Kolwezi, solde d'ouverture et de clôture, avances à justifier.</td><td class="ok-ko"><span class="box"></span>OK <span class="box"></span>KO</td></tr>
+    <tr><td>2</td><td>sandrine.kalala</td><td>Finance → <b>Décaissements</b> : ouvrir un décaissement payé.</td><td>Lien vers l'EDB ou la commande, site, projet, équipement éventuel ; montants demandé, engagé, payé, restant ; preuve de paiement jointe.</td><td class="ok-ko"><span class="box"></span>OK <span class="box"></span>KO</td></tr>
+    <tr><td>3</td><td>grace.nawej</td><td>Payer un décaissement approuvé avec une référence de virement déjà utilisée, ou sans preuve.</td><td>Refusé : double paiement bloqué, preuve obligatoire.</td><td class="ok-ko"><span class="box"></span>OK <span class="box"></span>KO</td></tr>
+    <tr><td>4</td><td>ruth.tshibangu</td><td>Tenter d'approuver sa propre demande (Mon travail → Mes validations).</td><td>Impossible : le demandeur n'approuve pas, le payeur n'approuve pas son propre paiement.</td><td class="ok-ko"><span class="box"></span>OK <span class="box"></span>KO</td></tr>
+    <tr><td>5</td><td>sandrine.kalala</td><td>Finance → <b>Synthèse finance</b> et <b>États de dépenses</b> : filtre « Tous les sites ».</td><td>Dépenses et trésorerie consolidées par site, projet, équipement et centre de coûts ; fournisseurs impayés ; échéances en retard.</td><td class="ok-ko"><span class="box"></span>OK <span class="box"></span>KO</td></tr>
+  </table>
+</section>
+
+<section class="page test">
+  <div class="test__head"><b>V3 — Multisite et gouvernance des accès (§ 2 et 2.1)</b><span>≈ 20 min</span></div>
+  <div class="test__goal">Objectif : chacun ne voit que son périmètre, y compris dans les exports ; les accès sensibles sont tracés.</div>
+  <div class="test__go"><b>Pour y aller :</b> se déconnecter (Mon compte → Déconnexion) et se reconnecter avec chaque compte indiqué. Pour <code>nathan.kabongo</code>, la roue dentée à droite du menu ouvre l'Administration.</div>
+  <figure class="shot"><img src="../img/v-review.png" alt=""><figcaption>Revue des habilitations. <b>1</b> filtres par catégorie de compte (jamais connecté, dormant, droit d'export…) · <b>2</b> export de la liste.</figcaption></figure>
+  <table class="steps">
+    <tr><th>#</th><th>Compte</th><th>Action</th><th>Résultat attendu</th><th>OK / KO</th></tr>
+    <tr><td>1</td><td>didier.kabeya</td><td>Flotte → Équipements ; recherche globale d'un engin de Lubumbashi ; ouvrir son adresse directement.</td><td>Seuls les engins de Kolwezi apparaissent ; l'accès direct est refusé.</td><td class="ok-ko"><span class="box"></span>OK <span class="box"></span>KO</td></tr>
+    <tr><td>2</td><td>didier.kabeya</td><td>Exporter une liste en Excel.</td><td>L'export ne contient que Kolwezi.</td><td class="ok-ko"><span class="box"></span>OK <span class="box"></span>KO</td></tr>
+    <tr><td>3</td><td>didace.mutamba</td><td>Tableau de bord, puis ouvrir Finance par l'adresse <code>/finance</code>.</td><td>Opérations de tous les sites visibles ; la Finance est refusée.</td><td class="ok-ko"><span class="box"></span>OK <span class="box"></span>KO</td></tr>
+    <tr><td>4</td><td>nathan.kabongo</td><td>Parcourir l'Administration, puis ouvrir <code>/edb</code> ou <code>/finance</code>.</td><td>Paramétrage accessible ; aucune donnée métier ; impossible de s'attribuer des droits supplémentaires.</td><td class="ok-ko"><span class="box"></span>OK <span class="box"></span>KO</td></tr>
+    <tr><td>5</td><td>albert.ngoy</td><td>Tableau de bord → « Tous les sites ».</td><td>Vue stratégique consolidée de tous les sites.</td><td class="ok-ko"><span class="box"></span>OK <span class="box"></span>KO</td></tr>
+    <tr><td>6</td><td>Administrateur</td><td>Administration → Utilisateurs → bouton <b>Revue des habilitations</b>.</td><td>Droits effectifs par compte et par site, droit d'export, comptes dormants signalés ; export possible.</td><td class="ok-ko"><span class="box"></span>OK <span class="box"></span>KO</td></tr>
+    <tr><td>7</td><td>Administrateur</td><td>Administration → Journal d'activité : filtrer sur connexions, échecs de connexion, exports, accès refusés et délégations.</td><td>Les actions des étapes 1 à 4 apparaissent (auteur, date, objet) ; les changements de droits montrent l'avant et l'après.</td><td class="ok-ko"><span class="box"></span>OK <span class="box"></span>KO</td></tr>
+  </table>
+</section>
+
+<section class="page test">
+  <div class="test__head"><b>V4 — Tableaux de bord, KPI et KRI (§ 3)</b><span>≈ 10 min</span></div>
+  <div class="test__goal">Objectif : chaque direction dispose de ses indicateurs ; chaque chiffre ouvre son détail exportable.</div>
+  <div class="test__go"><b>Pour y aller :</b> menu <b>Mon travail → Tableau de bord</b>, et <b>Rapports → Rapports direction</b>. Choisir « Tous les sites » dans Site de travail pour la vue consolidée.</div>
+  <table class="steps">
+    <tr><th>#</th><th>Compte</th><th>Action</th><th>Résultat attendu</th><th>OK / KO</th></tr>
+    <tr><td>1</td><td>albert.ngoy</td><td>Tableau de bord et Rapports direction.</td><td>Trésorerie, dépenses, disponibilité de la flotte, coûts par équipement, EDB, ruptures, alertes documentaires.</td><td class="ok-ko"><span class="box"></span>OK <span class="box"></span>KO</td></tr>
+    <tr><td>2</td><td>albert.ngoy</td><td>Cliquer sur un indicateur, puis exporter en Excel et en PDF.</td><td>Une fenêtre de détail s'ouvre (tableau pour plusieurs lignes, fiche courte pour une seule) ; exports lisibles.</td><td class="ok-ko"><span class="box"></span>OK <span class="box"></span>KO</td></tr>
+    <tr><td>3</td><td>patrick.mukendi</td><td>Tableau de bord logistique.</td><td>Indicateurs de sa consolidation métier : exécution des EDB, délais d'approvisionnement, ruptures de stock.</td><td class="ok-ko"><span class="box"></span>OK <span class="box"></span>KO</td></tr>
+    <tr><td>4</td><td>albert.ngoy</td><td>Repérer les KRI : documents expirés, ruptures, retards, doublons, anomalies de TVA, accès refusés.</td><td>Les risques disponibles pour ce profil sont signalés et ouvrent la liste concernée ; les accès refusés se consultent au journal (V3).</td><td class="ok-ko"><span class="box"></span>OK <span class="box"></span>KO</td></tr>
+    <tr><td>5</td><td>henri.mwamba</td><td>Ouvrir le Tableau de bord.</td><td>États locaux de Kolwezi uniquement ; aucun tableau stratégique ou financier central.</td><td class="ok-ko"><span class="box"></span>OK <span class="box"></span>KO</td></tr>
+  </table>
+</section>
+
+<section class="page test">
+  <div class="test__head"><b>V5 — Stocks à deux niveaux (§ 3.2 et 3.4)</b><span>≈ 25 min</span></div>
+  <div class="test__goal">Objectif : le magasinier tient son magasin ; la Direction Logistique voit l'ensemble, sans double comptage.</div>
+  <div class="test__go"><b>Pour y aller :</b> menu <b>Stocks → État des stocks</b>, puis les onglets en haut de la page (État, Journal, Où trouver, Consommation, Transferts, Inventaires, Clôtures).</div>
+  <table class="steps">
+    <tr><th>#</th><th>Compte</th><th>Action</th><th>Résultat attendu</th><th>OK / KO</th></tr>
+    <tr><td>1</td><td>henri.mwamba</td><td>Stocks → État des stocks, onglet <b>État</b>, mois en cours.</td><td>Magasin de Kolwezi seul : stock initial, entrées, sorties, transferts, écarts, stock final, réservé et disponible.</td><td class="ok-ko"><span class="box"></span>OK <span class="box"></span>KO</td></tr>
+    <tr><td>2</td><td>patrick.mukendi</td><td>Même écran : dans la liste « Par magasin », choisir <b>Consolidée (tous magasins)</b> ; exporter en Excel et en PDF.</td><td>Quantités par magasin, total, valeur, seuils, ruptures et excédents ; les deux états obligatoires sont exportables.</td><td class="ok-ko"><span class="box"></span>OK <span class="box"></span>KO</td></tr>
+    <tr><td>3</td><td>henri.mwamba</td><td>Onglet <b>Journal</b> : filtrer par type et par période ; ouvrir un mouvement.</td><td>Chaque mouvement est daté, référencé à un bon et rattaché à un utilisateur ; aucune suppression possible.</td><td class="ok-ko"><span class="box"></span>OK <span class="box"></span>KO</td></tr>
+    <tr><td>4</td><td>patrick.mukendi</td><td>Onglet <b>Où trouver</b> : chercher une référence courante.</td><td>Liste des sites qui ont l'article, quantité disponible et part de chacun.</td><td class="ok-ko"><span class="box"></span>OK <span class="box"></span>KO</td></tr>
+    <tr><td>5</td><td>patrick.mukendi</td><td>Onglet <b>Consommation</b> : regrouper par <b>Projet</b>, puis par Engin et par Site ; cliquer sur une ligne et sur un mois.</td><td><b>Nouveau :</b> les sorties pour un engin sont rattachées au projet de cet engin ; seuls les engins sans projet et les sorties pour un service restent « Non affecté ». Variation par mois ; détail en fenêtre.</td><td class="ok-ko"><span class="box"></span>OK <span class="box"></span>KO</td></tr>
+    <tr><td>6</td><td>patrick.mukendi</td><td>Onglet <b>Transferts</b> : ouvrir un bon en transit.</td><td>Parcours demande → autorisation → bon numéroté → sortie → réception → écarts ; quantités en transit comptées à part.</td><td class="ok-ko"><span class="box"></span>OK <span class="box"></span>KO</td></tr>
+    <tr><td>7</td><td>henri.mwamba</td><td>Onglet <b>Inventaires</b> : ouvrir un inventaire avec écart.</td><td>L'écart ne modifie le stock qu'après approbation ; le motif est conservé.</td><td class="ok-ko"><span class="box"></span>OK <span class="box"></span>KO</td></tr>
+    <tr><td>8</td><td>patrick.mukendi</td><td>Onglet <b>Clôtures</b> ; consulter l'état d'un mois clôturé.</td><td>Mois clôturé verrouillé et chiffres figés ; impossible de saisir un mouvement à cette date.</td><td class="ok-ko"><span class="box"></span>OK <span class="box"></span>KO</td></tr>
+  </table>
+</section>
+
+<section class="page">
+  <h3>V5 étape 5 — la consommation par projet</h3>
+  <figure class="shot"><img src="../img/v-conso.png" alt=""><figcaption>Stocks → onglet Consommation. <b>1</b> regroupement (Famille, Projet, Site, Engin) · <b>2</b> une barre par mois : <b>cliquez</b> pour voir les postes du mois · <b>3</b> <b>cliquez</b> une ligne pour voir les articles sortis · <b>4</b> repère de variation par rapport au mois précédent (▲ hausse en rouge, ▼ baisse en vert). Le mois en cours n'est pas comparé.</figcaption></figure>
+  <figure class="shot"><img src="../img/v-conso-modal.png" alt=""><figcaption>Clic sur la ligne du projet PRJ-LIK-01 : articles sortis, quantités, valeur et part ; exports Excel et PDF en haut à droite.</figcaption></figure>
+</section>
+
+<section class="page test">
+  <div class="test__head"><b>V6 — Circuit EDB, rapports mensuels et délais (§ 4 et 4.1)</b><span>≈ 15 min</span></div>
+  <div class="test__goal">Objectif : un EDB n'est « exécuté » que livré ; les trois rapports se lisent avec soldes, reports et taux.</div>
+  <div class="test__go"><b>Pour y aller :</b> menu <b>Besoins &amp; achats → États de besoins</b> et <b>Délais &amp; risques</b> ; menu <b>Rapports → Rapports EDB</b>.</div>
+  <figure class="shot"><img src="../img/v-edb-reports.png" alt=""><figcaption>Rapports → Rapports EDB, mois de novembre. <b>1</b> les trois rapports · <b>2</b> soldes, nouveaux, exécutés, annulés, taux · <b>3</b> filtres (période, site, projet, demandeur, catégorie, statut) puis <b>Actualiser la synthèse</b> · <b>4</b> exports.</figcaption></figure>
+  <table class="steps">
+    <tr><th>#</th><th>Compte</th><th>Action</th><th>Résultat attendu</th><th>OK / KO</th></tr>
+    <tr><td>1</td><td>patrick.mukendi</td><td>Besoins &amp; achats → États de besoins ; ouvrir un EDB « approuvé non exécuté ».</td><td>Parcours en étapes datées, responsables, pièces jointes ; sous-statut « exécution partielle » si une partie est livrée.</td><td class="ok-ko"><span class="box"></span>OK <span class="box"></span>KO</td></tr>
+    <tr><td>2</td><td>patrick.mukendi</td><td>Ouvrir un EDB payé mais non réceptionné.</td><td>Toujours « approuvé non exécuté » : un paiement seul ne vaut pas réception.</td><td class="ok-ko"><span class="box"></span>OK <span class="box"></span>KO</td></tr>
+    <tr><td>3</td><td>patrick.mukendi</td><td>Rapports → <b>Rapports EDB</b> : les trois rapports d'un mois, tous les sites.</td><td>EDB émis, exécutés, non exécutés ; soldes d'ouverture et de clôture, reports, annulations motivées, taux en nombre et en valeur, motif du blocage.</td><td class="ok-ko"><span class="box"></span>OK <span class="box"></span>KO</td></tr>
+    <tr><td>4</td><td>patrick.mukendi</td><td>Filtrer par site, projet, demandeur, catégorie et statut ; exporter en Excel et en PDF.</td><td>Filtres appliqués aux chiffres et aux fichiers.</td><td class="ok-ko"><span class="box"></span>OK <span class="box"></span>KO</td></tr>
+    <tr><td>5</td><td>patrick.mukendi</td><td>Besoins &amp; achats → <b>Délais &amp; risques</b>.</td><td>Délai moyen commande → réception par fournisseur, taux de livraison à l'heure, commandes en retard, délai demande → livraison par article.</td><td class="ok-ko"><span class="box"></span>OK <span class="box"></span>KO</td></tr>
+  </table>
+</section>
+
+<section class="page test">
+  <div class="test__head"><b>V7 — Coût mensuel par équipement (§ 8.1)</b><span>≈ 15 min</span></div>
+  <div class="test__goal">Objectif : un coût réel mensuel par engin, sans double comptage ni zéro inventé.</div>
+  <div class="test__go"><b>Pour y aller :</b> menu <b>Flotte → Carburant</b> ; menu <b>Rapports → Coûts par équipement</b>. Choisir un mois terminé dans le filtre Période.</div>
+  <figure class="shot"><img src="../img/v-costs.png" alt=""><figcaption>Rapports → Coûts par équipement, mois de novembre. <b>1</b> coût total, cumul annuel, carburant · <b>2</b> données manquantes (cliquable) et alertes · <b>3</b> filtres, dont projet et centre de coûts · <b>4</b> exports et accès au carburant.</figcaption></figure>
+  <table class="steps">
+    <tr><th>#</th><th>Compte</th><th>Action</th><th>Résultat attendu</th><th>OK / KO</th></tr>
+    <tr><td>1</td><td>didier.kabeya</td><td>Flotte → <b>Carburant</b> : ouvrir un ravitaillement.</td><td>Date, site, engin, compteur, litres, prix, coût, bon, agent ; alerte si le compteur est incohérent ou la consommation hors tolérance.</td><td class="ok-ko"><span class="box"></span>OK <span class="box"></span>KO</td></tr>
+    <tr><td>2</td><td>albert.ngoy</td><td>Rapports → <b>Coûts par équipement</b> ; cliquer sur la ligne d'un engin pour son rapport mensuel.</td><td>Compteurs d'ouverture et de clôture, carburant, pièces, maintenance (préventive, corrective), autres frais, coût total, coût par km ou par heure, mois précédent, cumul annuel, alertes.</td><td class="ok-ko"><span class="box"></span>OK <span class="box"></span>KO</td></tr>
+    <tr><td>3</td><td>albert.ngoy</td><td>Trier par coût ; comparer par catégorie, chantier et site.</td><td>Classement des engins les plus coûteux.</td><td class="ok-ko"><span class="box"></span>OK <span class="box"></span>KO</td></tr>
+    <tr><td>4</td><td>albert.ngoy</td><td>Repérer un engin sans relevé de compteur sur le mois.</td><td>La donnée est affichée comme manquante, pas comme zéro.</td><td class="ok-ko"><span class="box"></span>OK <span class="box"></span>KO</td></tr>
+    <tr><td>5</td><td>didier.kabeya</td><td>Consulter la validation mensuelle des coûts de son site (ne pas clôturer un mois réel).</td><td>Validation par le responsable de site puis clôture, tracées au journal.</td><td class="ok-ko"><span class="box"></span>OK <span class="box"></span>KO</td></tr>
+  </table>
+</section>
+
+<section class="page test">
+  <div class="test__head"><b>V8 — Sécurité, sauvegarde et restauration (§ 3)</b><span>≈ 10 min</span></div>
+  <table class="steps">
+    <tr><th>#</th><th>Compte</th><th>Action</th><th>Résultat attendu</th><th>OK / KO</th></tr>
+    <tr><td>1</td><td>—</td><td>Ouvrir l'adresse du serveur dans le navigateur.</td><td>Cadenas affiché (HTTPS) ; l'adresse en http:// redirige vers https://.</td><td class="ok-ko"><span class="box"></span>OK <span class="box"></span>KO</td></tr>
+    <tr><td>2</td><td>Tout compte</td><td>Se connecter avec un mauvais mot de passe, puis avec le bon.</td><td>Refus puis connexion ; les deux sont tracés au journal.</td><td class="ok-ko"><span class="box"></span>OK <span class="box"></span>KO</td></tr>
+    <tr><td>3</td><td>Administrateur</td><td>Administration → <b>Sauvegardes</b> : lancer une sauvegarde puis la <b>vérifier</b>.</td><td>Sauvegarde réussie, restauration testée sans erreur.</td><td class="ok-ko"><span class="box"></span>OK <span class="box"></span>KO</td></tr>
+    <tr><td>4</td><td>Administrateur</td><td>Administration → <b>Tâches planifiées</b>.</td><td>Sauvegarde quotidienne « À jour » une fois la tâche installée sur le serveur.</td><td class="ok-ko"><span class="box"></span>OK <span class="box"></span>KO</td></tr>
+  </table>
+</section>
+
+<section class="page">
+  <h2>Hors de cette version et décisions attendues</h2>
+  <h3>Non livré</h3>
+  <ul>
+    <li><b>Fonctionnement hors connexion</b>, conflits de synchronisation et reprise sans doublon (§ 3, 3.1 « Coupure réseau et reprise », 3.4) : chantier distinct, à chiffrer à part.</li>
+    <li><b>Facturation normalisée (SFE)</b>, § 1.1 : démonstration distincte prévue par le cahier.</li>
+    <li><b>Export global de réversibilité</b> : à développer si VRSC l'exige ; aujourd'hui, sauvegardes SQL complètes et exports Excel par écran.</li>
+  </ul>
+  <h3>À confirmer par VRSC</h3>
+  <table>
+    <tr><th style="width:62mm">Sujet</th><th>Choix appliqué par défaut</th></tr>
+    <tr><td>Méthode de valorisation des stocks</td><td>Coût moyen pondéré par magasin</td></tr>
+    <tr><td>Règles fiscales, devises et taux de conversion</td><td>Taux de TVA et de change paramétrables, datés</td></tr>
+    <tr><td>Matrice de délégation des approbations</td><td>Visa hiérarchique, puis Direction Logistique ; Finance au-delà de 5 000 ; décaissement approuvé par la Direction générale ou la Direction Logistique</td></tr>
+    <tr><td>Délai d'approvisionnement de référence</td><td>Les deux mesures sont affichées : demande → commande et commande → réception</td></tr>
+    <tr><td>Tolérance de consommation de carburant</td><td>± 20 % autour de la référence du modèle</td></tr>
+    <tr><td>Projet des sorties antérieures au 23/12/2026</td><td>Rattachées au projet actuel de l'engin (pas d'historique des projets par engin)</td></tr>
+  </table>
+
+  <h3>Validation</h3>
+  <div class="sign">
+    <div>Chargé de projet<br>Nom, date, signature</div>
+    <div>VRSC SARL<br>Nom, date, signature</div>
+    <div>BELEJ-CONSULTING<br>Nom, date, signature</div>
+  </div>
+</section>
+
+</body>
+</html>

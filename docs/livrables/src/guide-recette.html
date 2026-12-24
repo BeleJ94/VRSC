@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>ETHAN VRSC — Guide de recette pas à pas</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<section>
+  <img src="../../../public/assets/img/logo-vrsc.svg" alt="VRSC" style="width:44mm">
+  <div class="cover__band" style="margin:8mm 0 6mm">
+    <div class="cover__kicker">Guide de recette pas à pas</div>
+    <h1 style="font-size:24pt;margin:2mm 0">ETHAN VRSC</h1>
+    <p class="muted" style="margin:0">11 scénarios alignés sur les critères R1 à R9 du cahier des charges et sur la maintenance (§ 3.2). Pour chaque étape : le compte à utiliser, l'action, le résultat attendu, une case OK / KO.</p>
+  </div>
+
+  <h2>Avant de commencer</h2>
+  <table>
+    <tr><th style="width:42mm">Élément</th><th>Valeur</th></tr>
+    <tr><td>Adresse</td><td>Adresse du serveur communiquée par BELEJ-CONSULTING (démonstration locale : <code>http://127.0.0.1/ETHAN%20VRSC</code>)</td></tr>
+    <tr><td>Mot de passe (tous les comptes de démonstration)</td><td><code>Demo-Vrsc-2026</code></td></tr>
+    <tr><td>Identifiant</td><td>Adresse e-mail du compte, colonne ci-dessous, suivie de <code>@vrsc.test</code></td></tr>
+    <tr><td>Navigation</td><td>Menu horizontal : Mon travail, Besoins &amp; achats, Stocks, Flotte, Maintenance, Finance, Rapports. Les demandes à approuver sont dans <b>Mon travail → Mes validations</b>.</td></tr>
+  </table>
+  <h3>Comptes utilisés (site de Kolwezi sauf mention)</h3>
+  <table>
+    <tr><th>Profil</th><th>Compte</th><th>Profil</th><th>Compte</th></tr>
+    <tr><td>Demandeur</td><td><code>ruth.tshibangu</code></td><td>Magasinier KOL</td><td><code>henri.mwamba</code></td></tr>
+    <tr><td>Superviseur (avis hiérarchique)</td><td><code>moise.kapend</code></td><td>Magasinier LIK</td><td><code>joel.mulumba</code></td></tr>
+    <tr><td>Direction Logistique</td><td><code>patrick.mukendi</code></td><td>Acheteur</td><td><code>josue.ilunga</code></td></tr>
+    <tr><td>Finance</td><td><code>sandrine.kalala</code></td><td>Caissière KOL</td><td><code>grace.nawej</code></td></tr>
+    <tr><td>Direction générale</td><td><code>albert.ngoy</code></td><td>Responsable maintenance</td><td><code>didier.kabeya</code></td></tr>
+    <tr><td>Technicien</td><td><code>jean.kasongo</code></td><td>Encodeur (compteurs)</td><td><code>paul.banza</code></td></tr>
+    <tr><td>Responsable maintenance LIK</td><td><code>serge.mutombo</code></td><td>Superviseur LIK</td><td><code>eric.lukusa</code></td></tr>
+  </table>
+  <div class="note">Notez la référence de chaque document créé (EDB, OTV, BS, OT…) : elle sert aux étapes suivantes. Un écart constaté se note en KO avec une courte description et, si possible, une capture d'écran.</div>
+</section>
+
+<!-- R1 -->
+<section class="page test">
+  <div class="test__head"><b>T1 — EDB jusqu'au paiement (R1)</b><span>≈ 25 min</span></div>
+  <div class="test__goal">Objectif : un besoin suit tout le circuit ; le paiement seul ne clôture pas l'EDB.</div>
+  <table class="steps">
+    <tr><th>#</th><th>Compte</th><th>Action</th><th>Résultat attendu</th><th>OK / KO</th></tr>
+    <tr><td>1</td><td>ruth.tshibangu</td><td>Besoins &amp; achats → <b>Nouvel état de besoins</b>. Deux lignes : un article en stock à Kolwezi et un article non stocké. Motif, urgence, projet. Enregistrer.</td><td>EDB créé, statut <b>En attente</b>, référence EDB-2026-…</td><td class="ok-ko"><span class="box"></span>OK <span class="box"></span>KO</td></tr>
+    <tr><td>2</td><td>moise.kapend</td><td>Mon travail → Mes validations → <b>Traiter</b> l'EDB → décision <b>Favorable</b> → Enregistrer ma décision.</td><td>Visa hiérarchique tracé (nom, date). L'EDB reste en attente.</td><td class="ok-ko"><span class="box"></span>OK <span class="box"></span>KO</td></tr>
+    <tr><td>3</td><td>patrick.mukendi</td><td>Même chemin → approbation Direction Logistique favorable. Si le montant atteint 5 000 $, <b>sandrine.kalala</b> donne aussi l'approbation Finance.</td><td>Statut <b>Approuvé non exécuté</b>. Circuit visible sur l'EDB.</td><td class="ok-ko"><span class="box"></span>OK <span class="box"></span>KO</td></tr>
+    <tr><td>4</td><td>henri.mwamba</td><td>Ouvrir l'EDB → sur la ligne en stock : <b>Servir du stock</b> (quantité demandée).</td><td>Bon de sortie <b>BS-…</b> créé, stock diminué, ligne satisfaite.</td><td class="ok-ko"><span class="box"></span>OK <span class="box"></span>KO</td></tr>
+    <tr><td>5</td><td>josue.ilunga</td><td>Sur la ligne non stockée : <b>Ajouter le devis</b> (fournisseur, prix). Puis <b>Retenir</b> ce devis et <b>Passer commande</b> → <b>Émettre le bon de commande</b>.</td><td>Commande créée, référencée à l'EDB ; montant « engagé » mis à jour.</td><td class="ok-ko"><span class="box"></span>OK <span class="box"></span>KO</td></tr>
+    <tr><td>6</td><td>sandrine.kalala</td><td>Finance → Factures → <b>Enregistrer une facture</b> sur la commande, puis <b>Demander le paiement</b>. Vérification Finance favorable dans Mes validations.</td><td>Décaissement en attente d'approbation de la Direction.</td><td class="ok-ko"><span class="box"></span>OK <span class="box"></span>KO</td></tr>
+    <tr><td>7</td><td>albert.ngoy</td><td>Mes validations → approuver le décaissement.</td><td>Décaissement approuvé.</td><td class="ok-ko"><span class="box"></span>OK <span class="box"></span>KO</td></tr>
+    <tr><td>8</td><td>grace.nawej</td><td>Finance → Décaissements → ouvrir → <b>Payer</b> avec la preuve de paiement (fichier).</td><td>Paiement enregistré. <b>L'EDB n'est pas exécuté</b> : marchandise non reçue (« payé non reçu »).</td><td class="ok-ko"><span class="box"></span>OK <span class="box"></span>KO</td></tr>
+    <tr><td>9</td><td>henri.mwamba</td><td>Besoins &amp; achats → Commandes &amp; réceptions → ouvrir la commande → <b>Bon de réception</b> (bon de livraison, quantités) → Enregistrer la réception.</td><td>Stock augmenté. EDB <b>Approuvé exécuté</b>.</td><td class="ok-ko"><span class="box"></span>OK <span class="box"></span>KO</td></tr>
+    <tr><td>10</td><td>henri.mwamba</td><td>Refaire l'étape 8 avec le compte du magasinier, ou tenter de valider sa propre demande.</td><td>Action refusée : séparation des fonctions.</td><td class="ok-ko"><span class="box"></span>OK <span class="box"></span>KO</td></tr>
+  </table>
+</section>
+
+<!-- R2 -->
+<section class="test">
+  <div class="test__head"><b>T2 — EDB partiel (R2)</b><span>≈ 10 min</span></div>
+  <div class="test__goal">Objectif : une réception partielle laisse l'EDB ouvert avec des restes exacts.</div>
+  <table class="steps">
+    <tr><th>#</th><th>Compte</th><th>Action</th><th>Résultat attendu</th><th>OK / KO</th></tr>
+    <tr><td>1</td><td>—</td><td>Refaire T1 étapes 1 à 5 avec une ligne de 10 unités à acheter.</td><td>Commande de 10 unités.</td><td class="ok-ko"><span class="box"></span>OK <span class="box"></span>KO</td></tr>
+    <tr><td>2</td><td>henri.mwamba</td><td>Réceptionner <b>6</b> unités seulement.</td><td>Statut <b>Approuvé non exécuté – exécution partielle</b>. Reste : 4 unités et le montant correspondant.</td><td class="ok-ko"><span class="box"></span>OK <span class="box"></span>KO</td></tr>
+    <tr><td>3</td><td>patrick.mukendi</td><td>Besoins &amp; achats → <b>Rapports EDB</b> → rapport 3 « approuvés non intégralement exécutés ». Export Excel et PDF.</td><td>L'EDB y figure avec quantités commandées / reçues / restantes ; exports lisibles.</td><td class="ok-ko"><span class="box"></span>OK <span class="box"></span>KO</td></tr>
+    <tr><td>4</td><td>henri.mwamba</td><td>Réceptionner les 4 unités restantes.</td><td>EDB <b>Approuvé exécuté</b> ; il passe au rapport 2.</td><td class="ok-ko"><span class="box"></span>OK <span class="box"></span>KO</td></tr>
+  </table>
+</section>
+
+<!-- R3 -->
+<section class="test">
+  <div class="test__head"><b>T3 — Transfert d'un engin A → B (R3)</b><span>≈ 20 min</span></div>
+  <div class="test__goal">Objectif : avis et autorisation distincts ; le site ne change qu'après réception. Engin : un engin disponible de Kolwezi, destination Chantier Likasi.</div>
+  <table class="steps">
+    <tr><th>#</th><th>Compte</th><th>Action</th><th>Résultat attendu</th><th>OK / KO</th></tr>
+    <tr><td>1</td><td>didier.kabeya</td><td>Flotte → Transferts d'engins → <b>Demander un transfert d'engin</b>. Rechercher l'engin, choisir le site de destination, motif, dates prévues, mode d'acheminement. Soumettre.</td><td>OTV-2026-… créé. Le trajet est affiché ; le site actuel n'est pas proposé en destination.</td><td class="ok-ko"><span class="box"></span>OK <span class="box"></span>KO</td></tr>
+    <tr><td>2</td><td>didier.kabeya</td><td>Essayer de confirmer le départ tout de suite.</td><td>Impossible : la demande n'autorise pas le départ.</td><td class="ok-ko"><span class="box"></span>OK <span class="box"></span>KO</td></tr>
+    <tr><td>3</td><td>moise.kapend</td><td>Mes validations → avis hiérarchique <b>Favorable</b>.</td><td>Avis tracé, distinct de l'autorisation.</td><td class="ok-ko"><span class="box"></span>OK <span class="box"></span>KO</td></tr>
+    <tr><td>4</td><td>jean.kasongo</td><td>Ouvrir l'OTV → check-list (moteur, freinage, … : Conforme / Réserve) → conclusion <b>Apte</b> → <b>Enregistrer le contrôle</b>.</td><td>Contrôle technique favorable, check-list liée à l'OTV.</td><td class="ok-ko"><span class="box"></span>OK <span class="box"></span>KO</td></tr>
+    <tr><td>5</td><td>patrick.mukendi</td><td>Mes validations → autorisation Direction Logistique favorable. Télécharger <b>OTV et check-list (PDF)</b>.</td><td>PDF avec même numéro, circuit, check-list et zones de signature.</td><td class="ok-ko"><span class="box"></span>OK <span class="box"></span>KO</td></tr>
+    <tr><td>6</td><td>didier.kabeya</td><td><b>Confirmer le départ</b> (date et heure réelles, compteur, carburant).</td><td>Statut parti. L'engin est toujours rattaché à Kolwezi.</td><td class="ok-ko"><span class="box"></span>OK <span class="box"></span>KO</td></tr>
+    <tr><td>7</td><td>serge.mutombo</td><td>Ouvrir l'OTV → <b>Confirmer la réception</b> (compteur, état, écarts constatés).</td><td>Statut réceptionné. L'engin est maintenant rattaché à <b>Chantier Likasi</b> ; l'historique des sites est à jour.</td><td class="ok-ko"><span class="box"></span>OK <span class="box"></span>KO</td></tr>
+  </table>
+</section>
+
+<!-- R4 -->
+<section class="test">
+  <div class="test__head"><b>T4 — Engin inapte (R4)</b><span>≈ 10 min</span></div>
+  <table class="steps">
+    <tr><th>#</th><th>Compte</th><th>Action</th><th>Résultat attendu</th><th>OK / KO</th></tr>
+    <tr><td>1</td><td>—</td><td>Refaire T3 étapes 1 et 3 avec un autre engin.</td><td>Demande en attente de contrôle.</td><td class="ok-ko"><span class="box"></span>OK <span class="box"></span>KO</td></tr>
+    <tr><td>2</td><td>jean.kasongo</td><td>Check-list avec un point <b>Non conforme</b>, conclusion <b>Inapte</b>.</td><td>Contrôle tracé, transfert bloqué.</td><td class="ok-ko"><span class="box"></span>OK <span class="box"></span>KO</td></tr>
+    <tr><td>3</td><td>patrick.mukendi / didier.kabeya</td><td>Tenter l'autorisation puis le départ.</td><td>Refusé tant qu'un nouveau contrôle technique n'a pas conclu « Apte » ; les deux contrôles restent visibles.</td><td class="ok-ko"><span class="box"></span>OK <span class="box"></span>KO</td></tr>
+  </table>
+</section>
+
+<!-- R5 -->
+<section class="test">
+  <div class="test__head"><b>T5 — Document de bord expirant (R5)</b><span>≈ 10 min</span></div>
+  <table class="steps">
+    <tr><th>#</th><th>Compte</th><th>Action</th><th>Résultat attendu</th><th>OK / KO</th></tr>
+    <tr><td>1</td><td>didier.kabeya</td><td>Fiche d'un engin → Documents → ajouter une <b>Assurance</b> expirant dans 20 jours (numéro, émetteur, fichier).</td><td>Statut « expire dans 20 j » (orange).</td><td class="ok-ko"><span class="box"></span>OK <span class="box"></span>KO</td></tr>
+    <tr><td>2</td><td>didier.kabeya</td><td>Ouvrir la cloche de notifications et le tableau de bord ; Flotte → Documents des équipements.</td><td>Alerte J−30 visible et persistante.</td><td class="ok-ko"><span class="box"></span>OK <span class="box"></span>KO</td></tr>
+    <tr><td>3</td><td>didier.kabeya</td><td>Modifier la date d'expiration à hier.</td><td>Statut <b>Expiré</b> en rouge, anomalie prioritaire au tableau de bord.</td><td class="ok-ko"><span class="box"></span>OK <span class="box"></span>KO</td></tr>
+    <tr><td>4</td><td>didier.kabeya</td><td>Démarrer le renouvellement, puis enregistrer un nouveau document valide.</td><td>Statut « en renouvellement », puis « valide » ; l'alerte disparaît ; l'historique garde l'ancien document.</td><td class="ok-ko"><span class="box"></span>OK <span class="box"></span>KO</td></tr>
+  </table>
+</section>
+
+<!-- R6 -->
+<section class="test">
+  <div class="test__head"><b>T6 — Transfert de stock intersites (R6)</b><span>≈ 15 min</span></div>
+  <table class="steps">
+    <tr><th>#</th><th>Compte</th><th>Action</th><th>Résultat attendu</th><th>OK / KO</th></tr>
+    <tr><td>1</td><td>joel.mulumba</td><td>Stocks → Transferts de stock → <b>Demander un transfert</b> de Kolwezi vers Likasi (10 unités d'un article).</td><td>Demande créée, en attente d'autorisation.</td><td class="ok-ko"><span class="box"></span>OK <span class="box"></span>KO</td></tr>
+    <tr><td>2</td><td>patrick.mukendi</td><td>Mes validations → autoriser.</td><td>Bon numéroté émis.</td><td class="ok-ko"><span class="box"></span>OK <span class="box"></span>KO</td></tr>
+    <tr><td>3</td><td>henri.mwamba</td><td><b>Confirmer la sortie (mise en transit)</b>.</td><td>Stock Kolwezi −10 ; 10 unités <b>en transit</b>, comptées une seule fois.</td><td class="ok-ko"><span class="box"></span>OK <span class="box"></span>KO</td></tr>
+    <tr><td>4</td><td>joel.mulumba</td><td><b>Confirmer la réception</b> de 9 unités, écart justifié.</td><td>Stock Likasi +9 ; écart de 1 tracé sur le bon.</td><td class="ok-ko"><span class="box"></span>OK <span class="box"></span>KO</td></tr>
+    <tr><td>5</td><td>patrick.mukendi</td><td>Stocks → État des stocks (tous sites) et journal.</td><td>Totaux cohérents entre état magasin et état consolidé.</td><td class="ok-ko"><span class="box"></span>OK <span class="box"></span>KO</td></tr>
+  </table>
+</section>
+
+<!-- R7 -->
+<section class="test">
+  <div class="test__head"><b>T7 — Inventaire (R7)</b><span>≈ 10 min</span></div>
+  <table class="steps">
+    <tr><th>#</th><th>Compte</th><th>Action</th><th>Résultat attendu</th><th>OK / KO</th></tr>
+    <tr><td>1</td><td>henri.mwamba</td><td>Stocks → Inventaires → lancer un inventaire ; saisir les quantités comptées dont une différente du théorique → <b>Enregistrer le comptage</b> → <b>Soumettre les écarts</b>.</td><td>Écarts calculés (quantité et valeur). Le stock <b>n'est pas encore modifié</b>.</td><td class="ok-ko"><span class="box"></span>OK <span class="box"></span>KO</td></tr>
+    <tr><td>2</td><td>patrick.mukendi</td><td>Mes validations → approuver les écarts.</td><td>Ajustement enregistré ; l'historique du stock garde la trace.</td><td class="ok-ko"><span class="box"></span>OK <span class="box"></span>KO</td></tr>
+    <tr><td>3</td><td>patrick.mukendi</td><td>Stocks → Périodes → clôturer le mois précédent, puis tenter un mouvement daté de ce mois.</td><td>Période verrouillée : mouvement refusé.</td><td class="ok-ko"><span class="box"></span>OK <span class="box"></span>KO</td></tr>
+  </table>
+</section>
+
+<!-- R8 -->
+<section class="test">
+  <div class="test__head"><b>T8 — Carburant et coût par équipement (R8)</b><span>≈ 10 min</span></div>
+  <table class="steps">
+    <tr><th>#</th><th>Compte</th><th>Action</th><th>Résultat attendu</th><th>OK / KO</th></tr>
+    <tr><td>1</td><td>paul.banza</td><td>Flotte → Carburant → nouveau ravitaillement d'un engin (compteur, litres, bon).</td><td>Ravitaillement enregistré et valorisé.</td><td class="ok-ko"><span class="box"></span>OK <span class="box"></span>KO</td></tr>
+    <tr><td>2</td><td>patrick.mukendi</td><td>Rapports → Coûts par équipement → mois en cours → ouvrir l'engin.</td><td>Détail : carburant, pièces, main-d'œuvre, prestations, lubrifiants, pneus / filtres, autres ; chaque coût une fois ; coût / h ou / km.</td><td class="ok-ko"><span class="box"></span>OK <span class="box"></span>KO</td></tr>
+    <tr><td>3</td><td>patrick.mukendi</td><td>Repérer un coût sans prix (signalé).</td><td>Indiqué « manquant », jamais compté comme zéro.</td><td class="ok-ko"><span class="box"></span>OK <span class="box"></span>KO</td></tr>
+    <tr><td>4</td><td>didier.kabeya</td><td>Fiche de l'engin → menu « … » → <b>Fiche engin (PDF)</b> puis <b>(Excel)</b>.</td><td>PDF lisible ; classeur Excel à plusieurs feuilles.</td><td class="ok-ko"><span class="box"></span>OK <span class="box"></span>KO</td></tr>
+  </table>
+</section>
+
+<!-- Maintenance -->
+<section class="test">
+  <div class="test__head"><b>T9 — Maintenance préventive et ordre de travail (§ 3.2)</b><span>≈ 20 min</span></div>
+  <table class="steps">
+    <tr><th>#</th><th>Compte</th><th>Action</th><th>Résultat attendu</th><th>OK / KO</th></tr>
+    <tr><td>1</td><td>didier.kabeya</td><td>Maintenance → Préventif → ouvrir un plan « Entretien 250 h ».</td><td>Périodicité (jours, heures), prochaine échéance et liste des opérations visibles.</td><td class="ok-ko"><span class="box"></span>OK <span class="box"></span>KO</td></tr>
+    <tr><td>2</td><td>paul.banza</td><td>Saisie des compteurs : relever l'engin du plan à 90 % de son échéance (ex. échéance 9 447 h → saisir 9 425 h).</td><td>Relevé enregistré ; l'engin passe « bientôt » dans Compteurs.</td><td class="ok-ko"><span class="box"></span>OK <span class="box"></span>KO</td></tr>
+    <tr><td>3</td><td>didier.kabeya</td><td>Préventif → <b>Générer les OT à échéance</b> (ou, sur un plan : <b>Créer l'OT maintenant</b>).</td><td>OT préventif créé avec ses opérations.</td><td class="ok-ko"><span class="box"></span>OK <span class="box"></span>KO</td></tr>
+    <tr><td>4</td><td>didier.kabeya</td><td>Ouvrir l'OT → <b>Bon de travail</b>.</td><td>PDF : logo, plan et seuils d'échéance, tableau des opérations, signatures.</td><td class="ok-ko"><span class="box"></span>OK <span class="box"></span>KO</td></tr>
+    <tr><td>5</td><td>jean.kasongo</td><td>Sur l'OT (bureau ou écran terrain) : Démarrer ; ajouter une pièce ; valider les opérations (une <b>Anomalie</b> sans observation, puis avec).</td><td>Chaque action est confirmée puis enregistrée sans recharger la page ; une anomalie exige une observation ; le stock diminue.</td><td class="ok-ko"><span class="box"></span>OK <span class="box"></span>KO</td></tr>
+    <tr><td>6</td><td>jean.kasongo</td><td><b>Terminer</b> l'OT alors qu'une opération reste à faire.</td><td>Refusé : « Il reste N opération(s)… ».</td><td class="ok-ko"><span class="box"></span>OK <span class="box"></span>KO</td></tr>
+    <tr><td>7</td><td>jean.kasongo</td><td>Traiter toutes les opérations puis Terminer (travaux réalisés, temps).</td><td>OT terminé ; prochaine échéance du plan recalculée ; historique de l'OT complet.</td><td class="ok-ko"><span class="box"></span>OK <span class="box"></span>KO</td></tr>
+    <tr><td>8</td><td>didier.kabeya</td><td>Ouvrir un OT correctif terminé ayant immobilisé l'engin.</td><td>La remise en service doit être validée par un responsable.</td><td class="ok-ko"><span class="box"></span>OK <span class="box"></span>KO</td></tr>
+  </table>
+</section>
+
+<!-- R9 -->
+<section class="test">
+  <div class="test__head"><b>T10 — Droits par site et piste d'audit (R9)</b><span>≈ 10 min</span></div>
+  <table class="steps">
+    <tr><th>#</th><th>Compte</th><th>Action</th><th>Résultat attendu</th><th>OK / KO</th></tr>
+    <tr><td>1</td><td>didier.kabeya</td><td>Flotte → Équipements ; essayer d'ouvrir un engin de Lubumbashi par son adresse.</td><td>Seuls les engins de Kolwezi sont visibles ; accès refusé ailleurs.</td><td class="ok-ko"><span class="box"></span>OK <span class="box"></span>KO</td></tr>
+    <tr><td>2</td><td>albert.ngoy</td><td>Tableau de bord → filtre « Tous les sites ».</td><td>Vue consolidée des sites.</td><td class="ok-ko"><span class="box"></span>OK <span class="box"></span>KO</td></tr>
+    <tr><td>3</td><td>Administrateur</td><td>Administration → Journal d'activité ; filtrer sur un EDB ou un OT des tests.</td><td>Chaque action : auteur, date, avant / après. Aucune modification possible.</td><td class="ok-ko"><span class="box"></span>OK <span class="box"></span>KO</td></tr>
+    <tr><td>4</td><td>Administrateur</td><td>Administration → Sauvegardes → lancer une sauvegarde puis <b>tester la restauration</b>.</td><td>Sauvegarde réussie et restauration vérifiée.</td><td class="ok-ko"><span class="box"></span>OK <span class="box"></span>KO</td></tr>
+    <tr><td>5</td><td>Administrateur</td><td>Administration → Tâches planifiées.</td><td>OT préventifs, alertes e-mail et sauvegarde « À jour » après installation sur le serveur.</td><td class="ok-ko"><span class="box"></span>OK <span class="box"></span>KO</td></tr>
+  </table>
+  <div class="note note--warn">La démonstration de la gestion des coupures réseau (R9) dépend de la solution de connexion retenue ; elle fait l'objet d'une séance distincte.</div>
+</section>
+
+<section class="test">
+  <div class="test__head"><b>T11 — Tableaux de bord et exports</b><span>≈ 5 min</span></div>
+  <table class="steps">
+    <tr><th>#</th><th>Compte</th><th>Action</th><th>Résultat attendu</th><th>OK / KO</th></tr>
+    <tr><td>1</td><td>albert.ngoy</td><td>Tableau de bord → vue Exécutif → cliquer un indicateur ; exporter en Excel et en PDF ; bouton <b>Rapport PDF</b>.</td><td>Détail en fenêtre, exports avec logo, rapport d'une page.</td><td class="ok-ko"><span class="box"></span>OK <span class="box"></span>KO</td></tr>
+    <tr><td>2</td><td>sandrine.kalala</td><td>Tableau de bord → vue Finance ; Finance → Rapprochement.</td><td>Engagé, payé, impayés ; rapprochement EDB–commande–réception–facture–paiement.</td><td class="ok-ko"><span class="box"></span>OK <span class="box"></span>KO</td></tr>
+  </table>
+
+  <h2 style="margin-top:8mm">Synthèse de la recette</h2>
+  <table>
+    <tr><th>Scénario</th><th style="width:22mm">OK</th><th style="width:22mm">KO</th><th>Observations</th></tr>
+    <tr><td>T1 à T11</td><td></td><td></td><td style="height:16mm"></td></tr>
+  </table>
+  <div class="sign"><div>Testeur VRSC<br>Nom, date, signature</div><div>Direction Logistique VRSC<br>Nom, date, signature</div><div>BELEJ-CONSULTING<br>Nom, date, signature</div></div>
+</section>
+
+</body>
+</html>

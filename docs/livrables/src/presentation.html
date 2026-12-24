@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>ETHAN VRSC — Présentation du logiciel</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<section class="cover">
+  <div>
+    <img class="cover__logo" src="../../../public/assets/img/logo-vrsc.svg" alt="VRSC">
+  </div>
+  <div class="cover__band">
+    <div class="cover__kicker">Présentation du logiciel</div>
+    <h1>ETHAN VRSC</h1>
+    <p class="cover__lead">La solution intégrée de gestion des opérations de VRSC SARL : flotte et maintenance, transferts d'engins, stocks des dix magasins, états de besoins et achats, finance et caisse, carburant et coût par équipement, sur une seule plateforme.</p>
+  </div>
+  <div class="cover__meta">
+    <div><b>Client</b>VRSC SARL — Direction Logistique</div>
+    <div><b>Éditeur</b>BELEJ-CONSULTING</div>
+    <div><b>Référence</b>Cahier des charges fonctionnel consolidé, ajusté le 18 novembre 2026</div>
+    <div><b>Date</b>Novembre 2026</div>
+  </div>
+</section>
+
+<section class="page">
+  <h2>1. ETHAN VRSC en bref</h2>
+  <p>ETHAN VRSC centralise dans une seule application web les opérations logistiques, techniques, administratives et financières de VRSC. Chaque site travaille sur ses propres données ; les directions habilitées disposent de vues consolidées. Chaque décision est identifiée, datée et tracée.</p>
+  <div class="grid3" style="margin:4mm 0 5mm">
+    <div class="kpi"><b>10</b>sites et magasins centraux, extensibles</div>
+    <div class="kpi"><b>13</b>profils métier, droits par site et par fonction</div>
+    <div class="kpi"><b>9</b>critères de recette du cahier des charges couverts (R1 à R9)</div>
+  </div>
+  <h3>Un fil conducteur unique</h3>
+  <p>Chaque événement garde un identifiant stable et le lien vers sa pièce source : aucune double saisie, aucune double imputation.</p>
+  <div class="flow"><span>État de besoins (EDB)</span><i>→</i><span>Stock local ou autre magasin</span><i>→</i><span>Devis et commande</span><i>→</i><span>Réception</span><i>→</i><span>Facture et paiement</span><i>→</i><span>Coût de l'engin</span><i>→</i><span>Tableaux de bord</span></div>
+  <h3>Les modules</h3>
+  <div class="grid2">
+    <div class="card card--accent"><h3>Flotte et maintenance</h3>Fiche maîtresse de l'engin, statuts, compteurs, documents de bord avec alerte à J−30, plans préventifs, ordres de travail, fiches d'intervention, remise en service validée.</div>
+    <div class="card card--accent"><h3>Transferts d'engins</h3>Demande, avis hiérarchique, contrôle technique, autorisation Logistique, ordre de transfert (OTV) et check-list en PDF, départ, réception contradictoire.</div>
+    <div class="card card--accent"><h3>Stocks multisites</h3>Fiche par magasin et état consolidé, transferts avec stock « en transit », inventaires avec écarts approuvés, périodes clôturées.</div>
+    <div class="card card--accent"><h3>EDB et achats</h3>Circuit complet de l'EDB, statuts VRSC et exécution partielle, devis, commandes, réceptions, trois rapports mensuels obligatoires.</div>
+    <div class="card card--accent"><h3>Finance et caisse</h3>Factures, décaissements rattachés à un EDB ou un engagement, preuve de paiement, avances, journal de caisse, rapprochement, contrôle du double paiement.</div>
+    <div class="card card--accent"><h3>Carburant et coûts</h3>Ravitaillements, consommations L/h ou L/100 km, alertes de consommation atypique, coût mensuel par équipement, classement des engins les plus coûteux.</div>
+  </div>
+</section>
+
+<section class="page">
+  <h2>2. Des tableaux de bord par profil</h2>
+  <p>À la connexion, chacun voit d'abord ce qu'il doit traiter, puis les indicateurs de son métier. La Direction dispose d'une vue exécutive consolidée, filtrable par période et par site, avec un rapport PDF d'une page.</p>
+  <figure class="shot"><img src="../img/dashboard.png" alt=""><figcaption>Vue exécutive (Direction générale) : dépenses engagées et payées, coût de la flotte, disponibilité du parc, valeur du stock, taux d'exécution des EDB, comparaison des sites et alertes.</figcaption></figure>
+  <ul>
+    <li><b>Vues disponibles</b> : Exécutif, Finance, Caisse, Achats, Magasin, Maintenance, Demandes — attribuées selon le profil.</li>
+    <li><b>Chaque indicateur est cliquable</b> : le détail s'ouvre dans une fenêtre avec tableau filtrable et export Excel ou PDF.</li>
+    <li><b>Alertes</b> : documents expirés, consommations atypiques, coûts manquants, engins hors service ou en transfert, clôtures du mois.</li>
+  </ul>
+</section>
+
+<section class="page">
+  <h2>3. Flotte et maintenance</h2>
+  <figure class="shot"><img src="../img/equipment.png" alt=""><figcaption>Fiche de l'engin : statut, compteurs, carburant, contrat de location, informations manquantes signalées, documents de bord.</figcaption></figure>
+  <div class="grid2">
+    <div>
+      <h3>Fiche maîtresse (§ 3.1)</h3>
+      <ul>
+        <li>Toutes les caractéristiques du cahier des charges ; « non applicable » distingué d'« information manquante ».</li>
+        <li>Historiques : affectations, sites, statuts, compteurs, modifications.</li>
+        <li>Fiche téléchargeable en PDF et en Excel (8 feuilles).</li>
+      </ul>
+      <h3>Documents de bord (§ 3.3)</h3>
+      <ul>
+        <li>Statuts valide, expire bientôt, expiré, en renouvellement, non renseigné.</li>
+        <li>Alerte à J−30, persistante jusqu'à régularisation.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Maintenance (§ 3.2)</h3>
+      <ul>
+        <li>Plans préventifs par date, heures moteur et/ou kilomètres ; l'OT est préparé dès 90 % du compteur.</li>
+        <li>OT créés automatiquement chaque jour ou à la demande, avec la liste des opérations à valider (OK, anomalie, N/A).</li>
+        <li>Pannes, diagnostic, pièces, main-d'œuvre, prestations externes, immobilisations.</li>
+        <li>Fiche d'intervention imprimable ; remise en service validée par un responsable.</li>
+        <li>Écran terrain pour le technicien (téléphone).</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="page">
+  <figure class="shot"><img src="../img/work-order.png" alt=""><figcaption>Ordre de travail préventif : actions, opérations à valider une à une, intervenants, prestations externes, pièces.</figcaption></figure>
+  <h2>4. Transferts d'engins entre sites</h2>
+  <div class="flow"><span>Demande motivée</span><i>→</i><span>Avis hiérarchique</span><i>→</i><span>Contrôle technique</span><i>→</i><span>Autorisation Logistique</span><i>→</i><span>Départ confirmé</span><i>→</i><span>Réception contradictoire</span><i>→</i><span>Changement de site</span></div>
+  <ul>
+    <li>L'avis et l'autorisation sont deux actes distincts, nominatifs et datés.</li>
+    <li>Un engin jugé « inapte » ne peut pas partir sans nouvelle validation technique.</li>
+    <li>OTV et check-list technique en PDF, sous le même numéro, avec zones de signature.</li>
+    <li>Le site de l'engin ne change qu'après la réception confirmée ; l'historique reste lié à l'engin.</li>
+  </ul>
+</section>
+
+<section class="page">
+  <figure class="shot"><img src="../img/fleet-transfer.png" alt=""><figcaption>Ordre de transfert OTV : prévu et réel, compteurs au départ et à l'arrivée, circuit d'approbation, check-list « apte sous conditions ».</figcaption></figure>
+  <h2>5. États de besoins et achats</h2>
+  <p>Circuit cible du cahier des charges : l'EDB est d'abord servi depuis le stock local, puis par transfert depuis un autre magasin, sinon par achat. Il n'est « approuvé exécuté » que lorsque tout le besoin est satisfait et justifié ; un paiement seul ne suffit pas.</p>
+  <ul>
+    <li>Statuts VRSC : en attente, approuvé non exécuté (dont exécution partielle), approuvé exécuté, annulé.</li>
+    <li>Circuit d'approbation : visa hiérarchique, Direction Logistique, Finance au-delà d'un seuil.</li>
+    <li>Devis comparés, bon de commande référencé EDB, bon de réception, matériaux restant chez le fournisseur.</li>
+    <li>Trois rapports mensuels obligatoires, avec filtres et export Excel / PDF.</li>
+  </ul>
+</section>
+
+<section class="page">
+  <figure class="shot"><img src="../img/edb.png" alt=""><figcaption>État de besoins : estimation, engagé, reçu, quantité satisfaite, stock disponible localement et dans les autres magasins, circuit d'approbation.</figcaption></figure>
+  <h2>6. Stocks des dix magasins</h2>
+  <ul>
+    <li>Fiche opérationnelle par magasin pour le magasinier ; état consolidé pour la Direction Logistique.</li>
+    <li>Toute écriture est datée, justifiée et imputée (engin, projet, service) ; aucune correction n'efface l'historique.</li>
+    <li>Transferts intermagasins avec bon numéroté et stock « en transit », sans double comptage.</li>
+    <li>Inventaires : les écarts sont approuvés avant ajustement ; périodes clôturées verrouillées.</li>
+  </ul>
+</section>
+
+<section class="page">
+  <figure class="shot"><img src="../img/stock.png" alt=""><figcaption>État des stocks : quantités par magasin, valeur au coût moyen, seuils et ruptures.</figcaption></figure>
+  <h2>7. Finance, carburant et coût par équipement</h2>
+  <div class="grid2">
+    <div>
+      <h3>Finance et caisse</h3>
+      <ul>
+        <li>Chaque décaissement est rattaché à un EDB ou un engagement, un site / projet et une preuve.</li>
+        <li>Vérification Finance puis approbation de la Direction ; paiement en caisse ou par virement.</li>
+        <li>Demandé, approuvé, engagé, payé, restant et avances à justifier.</li>
+        <li>Journal de caisse quotidien, rapprochement EDB–commande–réception–facture–paiement.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Carburant et coûts</h3>
+      <ul>
+        <li>Coût mensuel = carburant + pièces + main-d'œuvre + prestations + lubrifiants + pneus / filtres + autres charges, chaque coût compté une fois.</li>
+        <li>Une donnée absente est signalée « manquante », jamais remplacée par zéro.</li>
+        <li>Coût par heure ou par km, comparaison au mois précédent, cumul annuel, validation et clôture mensuelles.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="page">
+  <figure class="shot"><img src="../img/finance.png" alt=""><figcaption>Synthèse finance : engagements, paiements, impayés et rapprochements.</figcaption></figure>
+  <h2>8. Sécurité, traçabilité et exploitation</h2>
+  <div class="grid2">
+    <div class="card"><h3>Accès et séparation des fonctions</h3>Authentification individuelle ; droits par profil, fonction et site ; délégations datées. Le demandeur, l'approbateur, le réceptionnaire et le payeur sont des personnes distinctes.</div>
+    <div class="card"><h3>Piste d'audit</h3>Journal d'activité non modifiable : qui, quoi, quand, avant et après. Historique visible sur chaque engin et chaque OT.</div>
+    <div class="card"><h3>Sauvegardes</h3>Sauvegarde quotidienne de la base et des fichiers, test de restauration automatique, conservation et alerte si une sauvegarde manque.</div>
+    <div class="card"><h3>Exploitation</h3>Tâches planifiées (OT préventifs, alertes par e-mail, sauvegarde) suivies dans l'application ; exports Excel et PDF ; interface en français et en anglais.</div>
+  </div>
+</section>
+
+<section class="page">
+  <h2>9. Correspondance avec le cahier des charges</h2>
+  <table>
+    <tr><th style="width:30mm">Recette</th><th>Ce que démontre ETHAN VRSC</th><th style="width:22mm">État</th></tr>
+    <tr><td>R1 — EDB jusqu'au paiement</td><td>Approbation, recherche stock, commande, réception, preuve de paiement ; le paiement seul ne clôture pas l'EDB.</td><td><span class="tag tag--ok">Couvert</span></td></tr>
+    <tr><td>R2 — EDB partiel</td><td>Sous-statut « exécution partielle », quantités et montants restants, solde reporté d'un mois à l'autre.</td><td><span class="tag tag--ok">Couvert</span></td></tr>
+    <tr><td>R3 — Transfert A→B</td><td>Avis distinct de l'autorisation, check-list, OTV, départ, PV d'arrivée ; site changé après réception seulement.</td><td><span class="tag tag--ok">Couvert</span></td></tr>
+    <tr><td>R4 — Engin inapte</td><td>Départ refusé sans nouvelle validation technique ; contrôles tracés.</td><td><span class="tag tag--ok">Couvert</span></td></tr>
+    <tr><td>R5 — Document expirant</td><td>Alerte à J−30, anomalie prioritaire après expiration, maintenue jusqu'à régularisation.</td><td><span class="tag tag--ok">Couvert</span></td></tr>
+    <tr><td>R6 — Stock intersites</td><td>Sortie, transit, réception et écarts sans double comptage ; états magasin et consolidé cohérents.</td><td><span class="tag tag--ok">Couvert</span></td></tr>
+    <tr><td>R7 — Inventaire</td><td>Écart sans effet avant approbation ; historique conservé ; période clôturée.</td><td><span class="tag tag--ok">Couvert</span></td></tr>
+    <tr><td>R8 — Coût équipement</td><td>Toutes les natures de coût, une seule imputation, données manquantes signalées.</td><td><span class="tag tag--ok">Couvert</span></td></tr>
+    <tr><td>R9 — Sécurité / synchronisation</td><td>Droits par site, piste d'audit, sauvegarde et restauration testées. Gestion des coupures réseau : à démontrer selon la solution retenue.</td><td><span class="tag tag--part">Partiel</span></td></tr>
+  </table>
+  <h3>Hors périmètre ou à étudier, conformément au cahier des charges</h3>
+  <table>
+    <tr><th style="width:55mm">Sujet</th><th>Position</th></tr>
+    <tr><td>Mode hors ligne, synchronisation chantier</td><td><span class="tag tag--part">À chiffrer</span> Démonstration, hypothèses et chiffrage requis (§ 9 et § 12).</td></tr>
+    <tr><td>Signatures électroniques de l'OTV</td><td><span class="tag tag--part">À valider</span> Aujourd'hui : validation nominative dans l'application et signatures manuscrites sur le PDF.</td></tr>
+    <tr><td>SFE / facturation normalisée</td><td><span class="tag tag--out">Option phase 2</span> Démonstration distincte.</td></tr>
+    <tr><td>GPS, vente de marchandises</td><td><span class="tag tag--out">Exclus</span> Hors périmètre.</td></tr>
+  </table>
+</section>
+
+<section class="page">
+  <h2>10. Décisions à valider par VRSC</h2>
+  <p>Les règles ci-dessous sont paramétrées par défaut pour permettre la démonstration. Elles sont modifiables sans développement après décision de VRSC.</p>
+  <table>
+    <tr><th style="width:62mm">Règle</th><th>Paramétrage actuel</th></tr>
+    <tr><td>Méthode de valorisation des stocks</td><td>Coût moyen pondéré</td></tr>
+    <tr><td>Approbation Finance des EDB</td><td>À partir de 5 000 $</td></tr>
+    <tr><td>Devis avant commande</td><td>Un devis retenu suffit</td></tr>
+    <tr><td>Approbation des décaissements</td><td>Direction générale ou Direction Logistique, sans seuil</td></tr>
+    <tr><td>Tolérance de consommation carburant</td><td>± 20 % par rapport à la référence</td></tr>
+    <tr><td>Remise en service après OT</td><td>Exigée après un OT correctif ou immobilisant</td></tr>
+    <tr><td>OT préventif au compteur</td><td>Créé à 90 % de l'intervalle (date : 7 jours avant)</td></tr>
+    <tr><td>Document de bord expiré</td><td>Anomalie prioritaire ; règles de blocage à décider</td></tr>
+    <tr><td>Catégories documentaires</td><td>Assurance, contrôle technique, vignette, stationnement (alerte à 30 jours)</td></tr>
+  </table>
+  <h2 style="margin-top:8mm">11. Prochaines étapes</h2>
+  <ol>
+    <li><b>Démonstration de bout en bout</b> (§ 14) : EDB → achat → réception → paiement ; transfert d'un camion A → B ; maintenance ; expiration d'un document de bord.</li>
+    <li><b>Recette fonctionnelle</b> par les utilisateurs désignés de VRSC, à l'aide du guide de recette pas à pas fourni.</li>
+    <li><b>Validation des règles</b> ci-dessus, des délégations et des accès du siège.</li>
+    <li><b>Mise en service</b> : import contrôlé des données (flotte, articles, sites, fournisseurs, soldes), installation des tâches planifiées, formation des utilisateurs.</li>
+  </ol>
+  <div class="note">Contact : BELEJ-CONSULTING — Kolwezi (Immeuble Dynamic City) et Lubumbashi (Immeuble The One) — www.belej-consulting.com</div>
+</section>
+
+</body>
+</html>
